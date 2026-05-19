@@ -114,6 +114,14 @@ function buildMarketHealth(byTvKey: Map<string, any>) {
   ];
 }
 
+/**
+ * Cache key for the raw TV-key → QuoteResult map.
+ * Stored separately from the market snapshot so /score can reuse quote data
+ * without a new Yahoo Finance round-trip. Cleared atomically with MARKET_KEY
+ * on /refresh via sharedCache.clearAll().
+ */
+const QUOTE_MAP_KEY = "quote-map";
+
 export async function buildMarketSnapshot() {
   const allYFSymbols = Object.values(SYMBOL_MAP);
   const unique = [...new Set(allYFSymbols)];
@@ -124,6 +132,9 @@ export async function buildMarketSnapshot() {
     const q = quotes.get(yfSym);
     if (q) byTvKey.set(tvSym, q);
   }
+
+  // Cache the raw quote map so /score can reuse it without a new network fetch
+  sharedCache.set(QUOTE_MAP_KEY, byTvKey);
 
   const thesis = computeThesisScore(byTvKey, "EVN.AX");
   const evnQ = byTvKey.get("EVN.AX");
@@ -180,13 +191,17 @@ router.get("/score", async (req, res) => {
   const ticker = SUPPORTED_TICKERS.includes(rawTicker) ? rawTicker : "EVN.AX";
 
   try {
-    // Reuse cached market data quotes when fresh; only fetch if stale or missing
+    // Reuse the cached quote map populated by buildMarketSnapshot().
+    // This avoids a new Yahoo Finance round-trip on every ticker switch —
+    // the map is stored under QUOTE_MAP_KEY with the same TTL as market data
+    // and is cleared atomically with all other caches on /refresh.
     let byTvKey: Map<string, any>;
 
-    const cached = sharedCache.get(MARKET_KEY);
-    if (cached && !sharedCache.isStale(MARKET_KEY, CACHE_TTL_MS) && cached.data._quoteMap) {
-      byTvKey = cached.data._quoteMap as Map<string, any>;
+    const cachedMap = sharedCache.get<Map<string, any>>(QUOTE_MAP_KEY);
+    if (cachedMap && !sharedCache.isStale(QUOTE_MAP_KEY, CACHE_TTL_MS)) {
+      byTvKey = cachedMap.data;
     } else {
+      // Cache miss or stale — fetch fresh and warm the cache
       const allYFSymbols = Object.values(SYMBOL_MAP);
       const unique = [...new Set(allYFSymbols)];
       const quotes = await fetchQuotes(unique);
@@ -195,6 +210,7 @@ router.get("/score", async (req, res) => {
         const q = quotes.get(yfSym);
         if (q) byTvKey.set(tvSym, q);
       }
+      sharedCache.set(QUOTE_MAP_KEY, byTvKey);
     }
 
     const thesis = computeThesisScore(byTvKey, ticker);
