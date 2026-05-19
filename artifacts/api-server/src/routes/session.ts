@@ -110,20 +110,33 @@ function sectorRationale(sector: string, signal: SignalLevel, group: SectorProxy
 }
 
 /**
- * RVOL estimation from price action.
- * Uses absolute % move as proxy: larger moves correlate with higher volume.
- * Tier 3 stocks require a higher threshold before they show as actionable.
+ * Resolve RVOL for a stock.
+ *
+ * Primary source: real RVOL computed in marketFetch.ts from Yahoo Finance daily
+ * volume bars (today's session volume / 5-session average volume).
+ *
+ * Fallback when real volume data is unavailable (e.g. after-hours, no data):
+ * estimate from absolute price move — larger moves statistically correlate with
+ * higher relative volume. This is a transparent proxy, not a substitute.
+ *
+ * Tier 3 stocks (very low liquidity) are penalised regardless of source.
  */
-function estimateRvol(pct: number | null, liquidityTier: string): number | null {
+function resolveRvol(q: import("../lib/marketFetch.js").QuoteResult | undefined, liquidityTier: string): number | null {
+  // Use real RVOL from volume data if available
+  if (q?.rvol !== null && q?.rvol !== undefined) {
+    const raw = q.rvol;
+    if (liquidityTier === "Tier 3") return Math.min(raw, raw * 0.75);
+    return raw;
+  }
+
+  // Fallback: estimate from price move magnitude
+  const pct = q?.changePct ?? null;
   if (pct === null) return null;
   const abs = Math.abs(pct);
-  // Base RVOL estimate: 1x at flat, scales with move size
-  // Calibrated: 0.5% move ~ 1.3x, 1% ~ 1.8x, 2% ~ 2.6x, 3%+ ~ 3.5+
-  const rvol = 1 + abs * 0.7 + (abs > 1 ? (abs - 1) * 0.4 : 0);
-  const capped = Math.min(5.0, Math.max(0.5, rvol));
-  // Tier 3 stocks should be treated as lower-confidence unless move is outsized
+  const estimated = 1 + abs * 0.7 + (abs > 1 ? (abs - 1) * 0.4 : 0);
+  const capped = Math.min(5.0, Math.max(0.5, estimated));
   if (liquidityTier === "Tier 3") return Math.min(capped, capped * 0.75);
-  return capped;
+  return Math.round(capped * 10) / 10;
 }
 
 function stockRead(symbol: string, pct: number | null, signal: SignalLevel, rvol: number | null, sector: string): string {
@@ -211,7 +224,7 @@ export async function buildSessionBrief() {
   // Stock candidates
   const stockCandidates = STOCK_UNIVERSE.map(s => {
     const q = quotes.get(s.symbol);
-    const rvol = estimateRvol(q?.changePct ?? null, s.liquidityTier);
+    const rvol = resolveRvol(q, s.liquidityTier);
 
     // Apply macro-alignment bonus to signal assessment
     const sectorProxy = SECTOR_PROXIES.find(p => p.sector === s.sector);

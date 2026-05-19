@@ -324,15 +324,15 @@ export function TabSectorsStocks({ refreshInterval }: { refreshInterval: number 
         <Card className="border-border bg-card/50">
           <CardHeader className="p-3 pb-2 border-b border-border/50">
             <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-              Market News Feed
+              Metals &amp; Resources News
             </CardTitle>
           </CardHeader>
           <CardContent className="p-0">
             <TradingViewWidget
               type="timeline"
               config={{
-                feedMode: "market",
-                market: "stock",
+                feedMode: "symbol",
+                symbol: "NASDAQ:GDX",
                 colorTheme: "dark",
                 isTransparent: true,
                 displayMode: "compact",
