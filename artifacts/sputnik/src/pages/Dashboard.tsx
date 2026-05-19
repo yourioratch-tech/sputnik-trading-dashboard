@@ -10,8 +10,10 @@ import {
   getGetNewsQueryKey,
   getGetSessionBriefQueryKey,
   useGetMarketData,
+  useGetSessionBrief,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { SessionBriefModal, wasAlreadyDismissedToday } from "@/components/SessionBriefModal";
 
 const INTERVAL_OPTIONS = [
   { label: "Off", ms: 0 },
@@ -35,6 +37,8 @@ export default function Dashboard() {
   const [refreshInterval, setRefreshInterval] = useState(0);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [isSpinning, setIsSpinning] = useState(false);
+  // Show brief on first load unless already dismissed today
+  const [showBrief, setShowBrief] = useState(() => !wasAlreadyDismissedToday());
 
   const triggerRefresh = useTriggerRefresh();
   const queryClient = useQueryClient();
@@ -42,6 +46,9 @@ export default function Dashboard() {
   // Pull fetchedAt from market data (as it's always the first to load)
   const marketQuery = useGetMarketData({ query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false } });
   const fetchedAt = marketQuery.data?.fetchedAt;
+
+  // Session brief — fetched once, used by the modal
+  const sessionBriefQuery = useGetSessionBrief({ query: { queryKey: getGetSessionBriefQueryKey() } });
 
   const handleRefresh = async () => {
     setIsSpinning(true);
@@ -55,6 +62,9 @@ export default function Dashboard() {
       setTimeout(() => setIsSpinning(false), 600);
     }
   };
+
+  // Both datasets must be ready before showing the modal
+  const briefReady = showBrief && !!marketQuery.data && !!sessionBriefQuery.data;
 
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
@@ -154,6 +164,15 @@ export default function Dashboard() {
           </TabsContent>
         </Tabs>
       </main>
+
+      {/* Session Brief modal — appears on first load of the day */}
+      {briefReady && (
+        <SessionBriefModal
+          brief={sessionBriefQuery.data!}
+          marketData={marketQuery.data!}
+          onDismiss={() => setShowBrief(false)}
+        />
+      )}
     </div>
   );
 }
