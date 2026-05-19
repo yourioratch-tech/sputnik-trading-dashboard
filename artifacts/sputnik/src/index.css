@@ -144,6 +144,9 @@
   --color-accent-violet: hsl(270 90% 65%);
   --color-accent-blue: hsl(211 95% 65%);
   --color-accent-pink: hsl(320 88% 65%);
+  /* Spec-named aliases */
+  --accent-blue: hsl(211 95% 65%);
+  --accent-pink: hsl(320 88% 65%);
 
   --tracking-normal: 0.01em;
   --spacing: 0.25rem;

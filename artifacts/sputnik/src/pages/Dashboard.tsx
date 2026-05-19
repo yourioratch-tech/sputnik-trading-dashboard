@@ -9,6 +9,7 @@ import {
   getGetMarketDataQueryKey,
   getGetNewsQueryKey,
   getGetSessionBriefQueryKey,
+  getGetWatchlistQueryKey,
   useGetMarketData,
   useGetSessionBrief,
 } from "@workspace/api-client-react";
@@ -54,10 +55,12 @@ export default function Dashboard() {
     setIsSpinning(true);
     try {
       await triggerRefresh.mutateAsync();
-      // Invalidate all three domain caches — backend already wiped them atomically
+      // Invalidate all domain caches — backend already wiped them atomically
       await queryClient.invalidateQueries({ queryKey: getGetMarketDataQueryKey() });
       await queryClient.invalidateQueries({ queryKey: getGetNewsQueryKey() });
       await queryClient.invalidateQueries({ queryKey: getGetSessionBriefQueryKey() });
+      // Watchlist rarely changes but invalidate so edits to watchlist.json surface immediately
+      await queryClient.invalidateQueries({ queryKey: getGetWatchlistQueryKey() });
     } finally {
       setTimeout(() => setIsSpinning(false), 600);
     }
