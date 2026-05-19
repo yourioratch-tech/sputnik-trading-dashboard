@@ -52,22 +52,23 @@ export interface ThesisScore {
   components: Record<string, { signal: SignalLevel; label: string }>;
 }
 
-export function computeThesisScore(quotes: Map<string, QuoteResult>): ThesisScore {
+export function computeThesisScore(quotes: Map<string, QuoteResult>, primaryTicker = "EVN.AX"): ThesisScore {
   const get = (sym: string) => quotes.get(sym);
 
   const xauusd = get("XAUUSD");
-  const evn = get("EVN.AX");
+  const primaryQ = get(primaryTicker);
   const dxy = get("DXY");
   const us10y = get("US10Y");
   const gdx = get("GDX");
   const xmm = get("XMM.AX");
-  const xjo = get("XJO");
 
   // Synthetic XAUAUD: gold up + AUD stable/up = XAUAUD up
   const audusd = get("AUDUSD");
   const xauusdPct = xauusd?.changePct ?? null;
   const audusdPct = audusd?.changePct ?? null;
   const xauaudPct = xauusdPct !== null && audusdPct !== null ? xauusdPct - audusdPct : xauusdPct;
+
+  const tickerLabel = primaryTicker.replace(".AX", "");
 
   const signals: Record<string, { signal: SignalLevel; label: string; weight: number }> = {
     gold: {
@@ -85,9 +86,9 @@ export function computeThesisScore(quotes: Map<string, QuoteResult>): ThesisScor
       label: "Gold miners (GDX)",
       weight: 15,
     },
-    evnTape: {
-      signal: pctSignal(evn?.changePct ?? null),
-      label: "EVN tape",
+    tapePrimary: {
+      signal: pctSignal(primaryQ?.changePct ?? null),
+      label: `${tickerLabel} tape`,
       weight: 20,
     },
     dxy: {
@@ -124,16 +125,16 @@ export function computeThesisScore(quotes: Map<string, QuoteResult>): ThesisScor
   // Determine trade state
   const bearishCount = Object.values(signals).filter(s => s.signal === "bearish").length;
   const bullishCount = Object.values(signals).filter(s => s.signal === "bullish" || s.signal === "watch").length;
-  const evnSignal = signals.evnTape.signal;
+  const tapeSignal = signals.tapePrimary.signal;
   const dxyBad = signals.dxy.signal === "bearish";
   const yieldsBad = signals.yields.signal === "bearish";
 
   let state: TradeState;
   let rationale: string;
 
-  if (score >= 70 && bullishCount >= 4 && evnSignal !== "bearish") {
+  if (score >= 70 && bullishCount >= 4 && tapeSignal !== "bearish") {
     state = "aligned";
-    rationale = "Gold, miners, and EVN tape all confirming. Macro supportive.";
+    rationale = `Gold, miners, and ${tickerLabel} tape all confirming. Macro supportive.`;
   } else if (score >= 45 && bearishCount <= 2) {
     state = "mixed";
     rationale = "Some alignment but mixed signals — confirmation required before adding.";
@@ -144,7 +145,7 @@ export function computeThesisScore(quotes: Map<string, QuoteResult>): ThesisScor
       : "Multiple bearish signals active. Protect capital, no new entries.";
   } else {
     state = "invalidated";
-    rationale = "Thesis broken. Gold, miners, and macro all against EVN. Exit or hold only with clear plan.";
+    rationale = `Thesis broken. Gold, miners, and macro all against ${tickerLabel}. Exit or hold only with clear plan.`;
   }
 
   return { score, state, rationale, components };

@@ -1,12 +1,52 @@
-import { useGetMarketData, getGetMarketDataQueryKey } from "@workspace/api-client-react";
+import { useState } from "react";
+import {
+  useGetMarketData,
+  getGetMarketDataQueryKey,
+  useGetTickerScore,
+  getGetTickerScoreQueryKey,
+} from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 
+const SUPPORTED_TICKERS = ["EVN.AX", "NST.AX", "BHP.AX", "RIO.AX", "FMG.AX", "WDS.AX", "LTR.AX"];
+const STORAGE_KEY = "sputnik_selected_ticker";
+const EVN_ENTRY = 12.15;
+const EVN_SIZE = 5950;
+
+function getInitialTicker(): string {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+    if (stored && SUPPORTED_TICKERS.includes(stored)) return stored;
+  } catch { /* ignore */ }
+  return "EVN.AX";
+}
+
 export function TabMarketCommand({ refreshInterval }: { refreshInterval: number }) {
-  const query = useGetMarketData({ query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false } });
-  const loading = query.isLoading || query.isFetching;
-  const data = query.data;
+  const [selectedTicker, setSelectedTicker] = useState<string>(getInitialTicker);
+
+  const marketQuery = useGetMarketData({
+    query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false },
+  });
+  const scoreQuery = useGetTickerScore(
+    { ticker: selectedTicker },
+    {
+      query: {
+        queryKey: [...getGetTickerScoreQueryKey({ ticker: selectedTicker }), selectedTicker],
+        refetchInterval: refreshInterval || false,
+      },
+    }
+  );
+
+  const loading = marketQuery.isLoading || marketQuery.isFetching;
+  const scoreLoading = scoreQuery.isLoading || scoreQuery.isFetching;
+  const data = marketQuery.data;
+  const score = scoreQuery.data;
+
+  const handleTickerChange = (ticker: string) => {
+    setSelectedTicker(ticker);
+    try { localStorage.setItem(STORAGE_KEY, ticker); } catch { /* ignore */ }
+  };
 
   const getSignalColor = (signal: string) => {
     switch (signal) {
@@ -28,67 +68,128 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
     }
   };
 
+  const tradeState = score?.tradeState ?? data?.evn?.tradeState;
+  const stateRationale = score?.stateRationale ?? data?.evn?.stateRationale;
+  const thesisScore = score?.thesisHealthScore ?? data?.evn?.thesisHealthScore;
+  const currentPrice = score?.price ?? (selectedTicker === "EVN.AX" ? data?.evn?.price : null);
+  const changePct = score?.changePct ?? null;
+  const isEVN = selectedTicker === "EVN.AX";
+  const tickerLabel = selectedTicker.replace(".AX", "");
+
+  const evnPnl = isEVN && currentPrice != null
+    ? (currentPrice - EVN_ENTRY) * EVN_SIZE
+    : null;
+
   return (
     <div className="space-y-4">
-      {/* EVN Trade Block */}
+      {/* Trade Block */}
       <Card className="border-border bg-card/50">
         <CardContent className="p-6">
           {loading && !data ? (
             <div className="space-y-4">
               <Skeleton className="h-6 w-48" />
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
-                <Skeleton className="h-16 w-full" />
+                {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
               </div>
             </div>
           ) : data ? (
             <div>
-              <div className="flex items-center justify-between mb-4">
+              {/* Header row: title + state badge */}
+              <div className="flex items-start justify-between mb-4 gap-4">
                 <div>
-                  <h2 className="text-xl font-bold font-mono tracking-tight">{data.evn.symbol} POSITION</h2>
-                  <p className="text-xs text-muted-foreground mt-1">Primary Trade Block</p>
-                </div>
-                <div className="text-right">
-                  <div className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${
-                    data.evn.tradeState === 'aligned' ? 'bg-[hsl(152,80%,46%)]/20 text-[hsl(152,80%,46%)] border border-[hsl(152,80%,46%)]/30' :
-                    data.evn.tradeState === 'mixed' ? 'bg-[hsl(38,95%,56%)]/20 text-[hsl(38,95%,56%)] border border-[hsl(38,95%,56%)]/30' :
-                    'bg-[hsl(0,72%,54%)]/20 text-[hsl(0,72%,54%)] border border-[hsl(0,72%,54%)]/30'
-                  }`}>
-                    {data.evn.tradeState}
+                  <div className="flex items-center gap-3 flex-wrap">
+                    <h2 className="text-xl font-bold font-mono tracking-tight">
+                      {tickerLabel} {isEVN ? "POSITION" : "TAPE SIGNAL"}
+                    </h2>
                   </div>
-                  <p className="text-xs italic text-muted-foreground mt-1.5">{data.evn.stateRationale}</p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    {isEVN ? "Primary Trade Block" : "Secondary Ticker — macro weights unchanged"}
+                  </p>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className={`inline-flex items-center px-2.5 py-0.5 rounded text-xs font-semibold uppercase tracking-wider ${
+                    tradeState === "aligned" ? "bg-[hsl(152,80%,46%)]/20 text-[hsl(152,80%,46%)] border border-[hsl(152,80%,46%)]/30" :
+                    tradeState === "mixed" ? "bg-[hsl(38,95%,56%)]/20 text-[hsl(38,95%,56%)] border border-[hsl(38,95%,56%)]/30" :
+                    "bg-[hsl(0,72%,54%)]/20 text-[hsl(0,72%,54%)] border border-[hsl(0,72%,54%)]/30"
+                  }`}>
+                    {scoreLoading ? "…" : (tradeState ?? "—")}
+                  </div>
+                  <p className="text-xs italic text-muted-foreground mt-1.5 max-w-[280px]">
+                    {scoreLoading ? "" : (stateRationale ?? "")}
+                  </p>
                 </div>
               </div>
-              
-              <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+
+              {/* Ticker pill selector */}
+              <div className="flex flex-wrap gap-1.5 mb-5">
+                {SUPPORTED_TICKERS.map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => handleTickerChange(t)}
+                    className={`px-2.5 py-1 rounded text-[11px] font-mono font-semibold tracking-wider transition-colors border ${
+                      selectedTicker === t
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background/50 text-muted-foreground border-border/60 hover:border-primary/50 hover:text-foreground"
+                    }`}
+                  >
+                    {t.replace(".AX", "")}
+                  </button>
+                ))}
+              </div>
+
+              {/* Stats grid */}
+              <div className={`grid gap-4 ${isEVN ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-3"}`}>
                 <div className="p-3 bg-background/50 rounded-md border border-border/50">
                   <div className="text-[10px] uppercase text-muted-foreground mb-1">Current Price</div>
-                  <div className="font-mono text-lg">${data.evn.price?.toFixed(2) || '--'}</div>
-                </div>
-                <div className="p-3 bg-background/50 rounded-md border border-border/50">
-                  <div className="text-[10px] uppercase text-muted-foreground mb-1">Entry Price</div>
-                  <div className="font-mono text-lg">${data.evn.entryPrice.toFixed(2)}</div>
-                </div>
-                <div className="p-3 bg-background/50 rounded-md border border-border/50">
-                  <div className="text-[10px] uppercase text-muted-foreground mb-1">Position Size</div>
-                  <div className="font-mono text-lg">{data.evn.positionSize.toLocaleString()}</div>
-                </div>
-                <div className="p-3 bg-background/50 rounded-md border border-border/50">
-                  <div className="text-[10px] uppercase text-muted-foreground mb-1">Est P/L</div>
-                  <div className={`font-mono text-lg ${data.evn.estimatedPnl && data.evn.estimatedPnl >= 0 ? 'text-[hsl(152,80%,46%)]' : 'text-[hsl(0,72%,54%)]'}`}>
-                    ${data.evn.estimatedPnl?.toLocaleString() || '--'}
+                  <div className="font-mono text-lg">
+                    {currentPrice != null ? `$${currentPrice.toFixed(2)}` : "—"}
                   </div>
+                  {changePct != null && (
+                    <div className={`text-[10px] font-mono mt-0.5 ${changePct >= 0 ? "text-[hsl(152,80%,46%)]" : "text-[hsl(0,72%,54%)]"}`}>
+                      {changePct > 0 ? "+" : ""}{changePct.toFixed(2)}%
+                    </div>
+                  )}
                 </div>
+
+                {isEVN && (
+                  <>
+                    <div className="p-3 bg-background/50 rounded-md border border-border/50">
+                      <div className="text-[10px] uppercase text-muted-foreground mb-1">Entry Price</div>
+                      <div className="font-mono text-lg">${EVN_ENTRY.toFixed(2)}</div>
+                    </div>
+                    <div className="p-3 bg-background/50 rounded-md border border-border/50">
+                      <div className="text-[10px] uppercase text-muted-foreground mb-1">Position Size</div>
+                      <div className="font-mono text-lg">{EVN_SIZE.toLocaleString()}</div>
+                    </div>
+                    <div className="p-3 bg-background/50 rounded-md border border-border/50">
+                      <div className="text-[10px] uppercase text-muted-foreground mb-1">Est P/L</div>
+                      <div className={`font-mono text-lg ${evnPnl != null && evnPnl >= 0 ? "text-[hsl(152,80%,46%)]" : "text-[hsl(0,72%,54%)]"}`}>
+                        {evnPnl != null ? `$${evnPnl.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : "—"}
+                      </div>
+                    </div>
+                  </>
+                )}
+
                 <div className="p-3 bg-background/50 rounded-md border border-border/50">
                   <div className="flex justify-between items-center mb-1">
                     <div className="text-[10px] uppercase text-muted-foreground">Thesis Health</div>
-                    <div className="text-xs font-mono">{data.evn.thesisHealthScore}/100</div>
+                    <div className="text-xs font-mono">{scoreLoading ? "…" : `${thesisScore ?? "—"}/100`}</div>
                   </div>
-                  <Progress value={data.evn.thesisHealthScore} className="h-1.5 mt-2 bg-muted" />
+                  <Progress value={thesisScore ?? 0} className="h-1.5 mt-2 bg-muted" />
                 </div>
               </div>
+
+              {/* Signal components row */}
+              {score?.components && !scoreLoading && (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  {Object.entries(score.components).map(([key, comp]) => (
+                    <div key={key} className="flex items-center gap-1.5 px-2 py-1 rounded bg-background/40 border border-border/40">
+                      <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${getSignalColor(comp.signal)}`} />
+                      <span className={`text-[10px] font-mono ${getSignalTextColor(comp.signal)}`}>{comp.label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           ) : null}
         </CardContent>
@@ -144,14 +245,21 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
           ) : data ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
               {data.quotes.map((quote, idx) => (
-                <div key={idx} className="p-2 border border-border/50 bg-background/50 rounded hover:bg-muted/30 transition-colors">
+                <div
+                  key={idx}
+                  className={`p-2 border rounded hover:bg-muted/30 transition-colors ${
+                    quote.symbol === selectedTicker || quote.symbol === selectedTicker.replace(".AX", "")
+                      ? "border-primary/50 bg-primary/5"
+                      : "border-border/50 bg-background/50"
+                  }`}
+                >
                   <div className="flex justify-between items-center mb-1">
                     <span className="text-[10px] font-bold text-muted-foreground tracking-wider">{quote.symbol}</span>
                     <div className={`w-1.5 h-1.5 rounded-full ${getSignalColor(quote.signal)}`} />
                   </div>
-                  <div className="font-mono text-sm">{quote.price ? quote.price.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 4}) : '--'}</div>
-                  <div className={`text-[10px] font-mono mt-0.5 ${quote.changePct && quote.changePct >= 0 ? 'text-[hsl(152,80%,46%)]' : quote.changePct && quote.changePct < 0 ? 'text-[hsl(0,72%,54%)]' : 'text-muted-foreground'}`}>
-                    {quote.changePct ? `${quote.changePct > 0 ? '+' : ''}${quote.changePct.toFixed(2)}%` : '--'}
+                  <div className="font-mono text-sm">{quote.price ? quote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "—"}</div>
+                  <div className={`text-[10px] font-mono mt-0.5 ${quote.changePct && quote.changePct >= 0 ? "text-[hsl(152,80%,46%)]" : quote.changePct && quote.changePct < 0 ? "text-[hsl(0,72%,54%)]" : "text-muted-foreground"}`}>
+                    {quote.changePct ? `${quote.changePct > 0 ? "+" : ""}${quote.changePct.toFixed(2)}%` : "—"}
                   </div>
                 </div>
               ))}

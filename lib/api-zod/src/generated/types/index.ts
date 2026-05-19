@@ -7,6 +7,7 @@
  */
 
 export * from './evnTradeBlock';
+export * from './getTickerScoreParams';
 export * from './healthStatus';
 export * from './indicesSnapshot';
 export * from './marketHealthRow';
@@ -19,7 +20,10 @@ export * from './sectorRank';
 export * from './sessionBrief';
 export * from './sessionBriefSectorOfTheDay';
 export * from './sessionBriefStockToWatch';
+export * from './signalComponent';
 export * from './signalLevel';
 export * from './stockCandidate';
 export * from './symbolQuote';
+export * from './tickerScore';
+export * from './tickerScoreComponents';
 export * from './tradeState';

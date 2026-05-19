@@ -125,7 +125,7 @@ export async function buildMarketSnapshot() {
     if (q) byTvKey.set(tvSym, q);
   }
 
-  const thesis = computeThesisScore(byTvKey);
+  const thesis = computeThesisScore(byTvKey, "EVN.AX");
   const evnQ = byTvKey.get("EVN.AX");
   const evnPrice = evnQ?.price ?? null;
   const estimatedPnl = evnPrice !== null ? (evnPrice - EVN_ENTRY) * EVN_SIZE : null;
@@ -172,6 +172,48 @@ export async function buildMarketSnapshot() {
     quotes: quotesArr,
   };
 }
+
+const SUPPORTED_TICKERS = ["EVN.AX", "NST.AX", "BHP.AX", "RIO.AX", "FMG.AX", "WDS.AX", "LTR.AX"];
+
+router.get("/score", async (req, res) => {
+  const rawTicker = typeof req.query.ticker === "string" ? req.query.ticker.toUpperCase() : "EVN.AX";
+  const ticker = SUPPORTED_TICKERS.includes(rawTicker) ? rawTicker : "EVN.AX";
+
+  try {
+    // Reuse cached market data quotes when fresh; only fetch if stale or missing
+    let byTvKey: Map<string, any>;
+
+    const cached = sharedCache.get(MARKET_KEY);
+    if (cached && !sharedCache.isStale(MARKET_KEY, CACHE_TTL_MS) && cached.data._quoteMap) {
+      byTvKey = cached.data._quoteMap as Map<string, any>;
+    } else {
+      const allYFSymbols = Object.values(SYMBOL_MAP);
+      const unique = [...new Set(allYFSymbols)];
+      const quotes = await fetchQuotes(unique);
+      byTvKey = new Map<string, any>();
+      for (const [tvSym, yfSym] of Object.entries(SYMBOL_MAP)) {
+        const q = quotes.get(yfSym);
+        if (q) byTvKey.set(tvSym, q);
+      }
+    }
+
+    const thesis = computeThesisScore(byTvKey, ticker);
+    const tickerQ = byTvKey.get(ticker);
+
+    res.json({
+      ticker,
+      price: tickerQ?.price ?? null,
+      change: tickerQ?.change ?? null,
+      changePct: tickerQ?.changePct ?? null,
+      thesisHealthScore: thesis.score,
+      tradeState: thesis.state,
+      stateRationale: thesis.rationale,
+      components: thesis.components,
+    });
+  } catch {
+    res.status(500).json({ error: "Failed to compute score" });
+  }
+});
 
 router.get("/market-data", async (_req, res) => {
   if (!sharedCache.isStale(MARKET_KEY, CACHE_TTL_MS)) {

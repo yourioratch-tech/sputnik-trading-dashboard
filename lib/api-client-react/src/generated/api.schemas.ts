@@ -148,9 +148,37 @@ export interface SessionBrief {
   macroBlockReasons: string[];
 }
 
+export interface SignalComponent {
+  signal: SignalLevel;
+  label: string;
+}
+
+export type TickerScoreComponents = {[key: string]: SignalComponent};
+
+export interface TickerScore {
+  ticker: string;
+  /** @nullable */
+  price: number | null;
+  /** @nullable */
+  change: number | null;
+  /** @nullable */
+  changePct: number | null;
+  thesisHealthScore: number;
+  tradeState: TradeState;
+  stateRationale: string;
+  components: TickerScoreComponents;
+}
+
 export interface RefreshResult {
   success: boolean;
   fetchedAt: string;
   message: string;
 }
+
+export type GetTickerScoreParams = {
+/**
+ * ASX ticker to use as the primary tape signal (e.g. EVN.AX, NST.AX, BHP.AX)
+ */
+ticker?: string;
+};
 

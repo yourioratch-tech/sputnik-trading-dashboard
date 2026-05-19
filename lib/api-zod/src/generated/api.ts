@@ -119,6 +119,31 @@ export const GetSessionBriefResponse = zod.object({
 
 
 /**
+ * Returns thesis health score, trade state, and signal components for the specified ticker as the primary tape signal
+ * @summary Get thesis score for a ticker
+ */
+export const getTickerScoreQueryTickerDefault = `EVN.AX`;
+
+export const GetTickerScoreQueryParams = zod.object({
+  "ticker": zod.coerce.string().default(getTickerScoreQueryTickerDefault).describe('ASX ticker to use as the primary tape signal (e.g. EVN.AX, NST.AX, BHP.AX)')
+})
+
+export const GetTickerScoreResponse = zod.object({
+  "ticker": zod.string(),
+  "price": zod.number().nullable(),
+  "change": zod.number().nullable(),
+  "changePct": zod.number().nullable(),
+  "thesisHealthScore": zod.number(),
+  "tradeState": zod.enum(['aligned', 'mixed', 'defensive', 'invalidated']),
+  "stateRationale": zod.string(),
+  "components": zod.record(zod.string(), zod.object({
+  "signal": zod.enum(['bullish', 'mixed', 'bearish', 'watch', 'neutral']),
+  "label": zod.string()
+}))
+})
+
+
+/**
  * Triggers re-fetch of all market data, news, and session brief. Returns updated market snapshot.
  * @summary Trigger data refresh
  */

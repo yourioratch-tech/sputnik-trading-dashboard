@@ -20,11 +20,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  GetTickerScoreParams,
   HealthStatus,
   MarketSnapshot,
   NewsRadar,
   RefreshResult,
-  SessionBrief
+  SessionBrief,
+  TickerScore
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -339,6 +341,91 @@ export function useGetSessionBrief<TData = Awaited<ReturnType<typeof getSessionB
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetSessionBriefQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetTickerScoreUrl = (params?: GetTickerScoreParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/score?${stringifiedParams}` : `/api/score`
+}
+
+/**
+ * Returns thesis health score, trade state, and signal components for the specified ticker as the primary tape signal
+ * @summary Get thesis score for a ticker
+ */
+export const getTickerScore = async (params?: GetTickerScoreParams, options?: RequestInit): Promise<TickerScore> => {
+
+  return customFetch<TickerScore>(getGetTickerScoreUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTickerScoreQueryKey = (params?: GetTickerScoreParams,) => {
+    return [
+    `/api/score`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetTickerScoreQueryOptions = <TData = Awaited<ReturnType<typeof getTickerScore>>, TError = ErrorType<unknown>>(params?: GetTickerScoreParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTickerScore>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTickerScoreQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTickerScore>>> = ({ signal }) => getTickerScore(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTickerScore>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTickerScoreQueryResult = NonNullable<Awaited<ReturnType<typeof getTickerScore>>>
+export type GetTickerScoreQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get thesis score for a ticker
+ */
+
+export function useGetTickerScore<TData = Awaited<ReturnType<typeof getTickerScore>>, TError = ErrorType<unknown>>(
+ params?: GetTickerScoreParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTickerScore>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTickerScoreQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

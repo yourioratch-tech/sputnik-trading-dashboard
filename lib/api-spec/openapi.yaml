@@ -73,6 +73,28 @@ paths:
               schema:
                 $ref: "#/components/schemas/SessionBrief"
 
+  /score:
+    get:
+      operationId: getTickerScore
+      tags: [market]
+      summary: Get thesis score for a ticker
+      description: Returns thesis health score, trade state, and signal components for the specified ticker as the primary tape signal
+      parameters:
+        - name: ticker
+          in: query
+          required: false
+          schema:
+            type: string
+            default: EVN.AX
+          description: ASX ticker to use as the primary tape signal (e.g. EVN.AX, NST.AX, BHP.AX)
+      responses:
+        "200":
+          description: Ticker score result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TickerScore"
+
   /refresh:
     post:
       operationId: triggerRefresh
@@ -383,6 +405,48 @@ components:
         - indices
         - macroBlockActive
         - macroBlockReasons
+
+    SignalComponent:
+      type: object
+      properties:
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        label:
+          type: string
+      required:
+        - signal
+        - label
+
+    TickerScore:
+      type: object
+      properties:
+        ticker:
+          type: string
+        price:
+          type: ["number", "null"]
+        change:
+          type: ["number", "null"]
+        changePct:
+          type: ["number", "null"]
+        thesisHealthScore:
+          type: integer
+        tradeState:
+          $ref: "#/components/schemas/TradeState"
+        stateRationale:
+          type: string
+        components:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/SignalComponent"
+      required:
+        - ticker
+        - price
+        - change
+        - changePct
+        - thesisHealthScore
+        - tradeState
+        - stateRationale
+        - components
 
     RefreshResult:
       type: object
