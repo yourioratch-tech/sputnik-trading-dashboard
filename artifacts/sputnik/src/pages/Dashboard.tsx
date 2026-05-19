@@ -71,14 +71,30 @@ export default function Dashboard() {
       <header className="sticky top-0 z-50 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
         <div className="flex h-14 items-center px-4 gap-4 justify-between max-w-[1600px] mx-auto w-full">
           {/* Left: logo */}
-          <div className="flex items-center gap-2 shrink-0">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-primary">
-              <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-              <ellipse cx="12" cy="12" rx="4" ry="10" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-              <ellipse cx="12" cy="12" rx="10" ry="4" stroke="currentColor" strokeWidth="1.5" fill="none"/>
-              <circle cx="12" cy="12" r="2" fill="currentColor"/>
+          <div className="flex items-center gap-2.5 shrink-0">
+            <svg
+              width="24" height="24" viewBox="0 0 24 24" fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+              className="neon-glow-violet text-primary shrink-0"
+            >
+              {/* Satellite body */}
+              <rect x="8.5" y="8.5" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="1.5"/>
+              {/* Left solar panel */}
+              <rect x="1" y="10.25" width="5.5" height="3.5" rx="0.5" stroke="currentColor" strokeWidth="1.2"/>
+              {/* Left strut */}
+              <line x1="6.5" y1="12" x2="8.5" y2="12" stroke="currentColor" strokeWidth="1.2"/>
+              {/* Right solar panel */}
+              <rect x="17.5" y="10.25" width="5.5" height="3.5" rx="0.5" stroke="currentColor" strokeWidth="1.2"/>
+              {/* Right strut */}
+              <line x1="15.5" y1="12" x2="17.5" y2="12" stroke="currentColor" strokeWidth="1.2"/>
+              {/* Antenna */}
+              <line x1="12" y1="8.5" x2="12" y2="4" stroke="currentColor" strokeWidth="1.2"/>
+              {/* Dish */}
+              <circle cx="12" cy="3.5" r="1" fill="currentColor"/>
+              {/* Signal arc */}
+              <path d="M9.8 2.2 Q12 0.2 14.2 2.2" stroke="currentColor" strokeWidth="1" fill="none" strokeLinecap="round"/>
             </svg>
-            <span className="font-mono font-bold tracking-widest text-base">СПУТНИК</span>
+            <span className="font-mono font-bold tracking-widest text-base neon-text-violet">СПУТНИК</span>
           </div>
 
           {/* Centre: title + last refreshed */}

@@ -67,7 +67,7 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
-/* СПУТНИК — always-dark cosmic palette */
+/* СПУТНИК — cosmic dark palette: violet / electric-blue / hot-pink */
 :root {
   --button-outline: rgba(255,255,255, .10);
   --badge-outline: rgba(255,255,255, .05);
@@ -81,7 +81,7 @@
   --app-font-mono: 'IBM Plex Mono', Menlo, monospace;
   --radius: 0.4rem;
 
-  /* Shadows — intentionally zero (no drop shadows) */
+  /* Shadows — intentionally zero */
   --shadow-2xs: 0 1px 1px 0 rgb(0 0 0 / 0);
   --shadow-xs: 0 1px 2px 0 rgb(0 0 0 / 0);
   --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0);
@@ -91,52 +91,59 @@
   --shadow-xl: 0 20px 25px -5px rgb(0 0 0 / 0), 0 8px 10px -6px rgb(0 0 0 / 0);
   --shadow-2xl: 0 25px 50px -12px rgb(0 0 0 / 0);
 
-  /* Chart colors — dark-tuned */
-  --chart-1: 152 80% 42%;   /* signal green */
-  --chart-2: 38 95% 52%;    /* amber/watch */
-  --chart-3: 0 72% 50%;     /* signal red */
-  --chart-4: 211 80% 55%;   /* blue accent */
-  --chart-5: 270 60% 65%;   /* purple */
+  /* Chart colours — cosmic palette */
+  --chart-1: 270 90% 65%;   /* neon violet  — bullish */
+  --chart-2: 211 95% 65%;   /* electric blue — mixed  */
+  --chart-3: 0 72% 50%;     /* signal red    — bearish */
+  --chart-4: 320 88% 65%;   /* hot pink      — watch   */
+  --chart-5: 270 50% 45%;   /* deep violet   — accent  */
 
-  /* СПУТНИК dark cosmic base */
-  --background: 224 40% 4%;
+  /* Deep-black cosmic base */
+  --background: 224 50% 2%;
   --foreground: 210 18% 86%;
-  --border: 217 18% 14%;
+  --border: 217 18% 12%;
 
-  --card: 222 38% 7%;
+  --card: 222 45% 5%;
   --card-foreground: 210 18% 86%;
-  --card-border: 217 18% 12%;
+  --card-border: 217 18% 10%;
 
-  --sidebar: 224 42% 5%;
+  --sidebar: 224 50% 3%;
   --sidebar-foreground: 210 15% 78%;
-  --sidebar-border: 217 18% 11%;
-  --sidebar-primary: 152 80% 42%;
-  --sidebar-primary-foreground: 224 40% 4%;
-  --sidebar-accent: 222 32% 11%;
+  --sidebar-border: 217 18% 9%;
+  --sidebar-primary: 270 90% 65%;
+  --sidebar-primary-foreground: 224 50% 2%;
+  --sidebar-accent: 222 32% 9%;
   --sidebar-accent-foreground: 210 15% 78%;
-  --sidebar-ring: 152 80% 42%;
+  --sidebar-ring: 270 90% 65%;
 
-  --popover: 222 38% 8%;
+  --popover: 222 45% 6%;
   --popover-foreground: 210 18% 86%;
-  --popover-border: 217 18% 14%;
+  --popover-border: 217 18% 12%;
 
-  --primary: 152 80% 42%;
-  --primary-foreground: 224 40% 4%;
+  /* Primary = electric violet */
+  --primary: 270 90% 65%;
+  --primary-foreground: 0 0% 4%;
 
-  --secondary: 222 32% 12%;
+  --secondary: 222 32% 10%;
   --secondary-foreground: 210 18% 78%;
 
-  --muted: 222 32% 9%;
-  --muted-foreground: 215 12% 42%;
+  --muted: 222 32% 7%;
+  --muted-foreground: 215 12% 40%;
 
-  --accent: 38 95% 52%;
-  --accent-foreground: 224 40% 4%;
+  /* Accent = electric blue */
+  --accent: 211 95% 65%;
+  --accent-foreground: 0 0% 4%;
 
   --destructive: 0 72% 48%;
   --destructive-foreground: 210 18% 95%;
 
-  --input: 217 18% 16%;
-  --ring: 152 80% 42%;
+  --input: 217 18% 14%;
+  --ring: 270 90% 65%;
+
+  /* Semantic accent palette (for use as CSS custom props in components) */
+  --color-accent-violet: hsl(270 90% 65%);
+  --color-accent-blue: hsl(211 95% 65%);
+  --color-accent-pink: hsl(320 88% 65%);
 
   --tracking-normal: 0.01em;
   --spacing: 0.25rem;
@@ -168,41 +175,41 @@
 
   color-scheme: dark;
 
-  --chart-1: 152 80% 46%;
-  --chart-2: 38 95% 56%;
+  --chart-1: 270 90% 65%;
+  --chart-2: 211 95% 65%;
   --chart-3: 0 72% 54%;
-  --chart-4: 211 80% 60%;
-  --chart-5: 270 60% 70%;
+  --chart-4: 320 88% 65%;
+  --chart-5: 270 50% 45%;
 
-  --background: 224 40% 4%;
+  --background: 224 50% 2%;
   --foreground: 210 18% 86%;
-  --border: 217 18% 14%;
-  --card: 222 38% 7%;
+  --border: 217 18% 12%;
+  --card: 222 45% 5%;
   --card-foreground: 210 18% 86%;
-  --card-border: 217 18% 12%;
-  --sidebar: 224 42% 5%;
+  --card-border: 217 18% 10%;
+  --sidebar: 224 50% 3%;
   --sidebar-foreground: 210 15% 78%;
-  --sidebar-border: 217 18% 11%;
-  --sidebar-primary: 152 80% 42%;
-  --sidebar-primary-foreground: 224 40% 4%;
-  --sidebar-accent: 222 32% 11%;
+  --sidebar-border: 217 18% 9%;
+  --sidebar-primary: 270 90% 65%;
+  --sidebar-primary-foreground: 224 50% 2%;
+  --sidebar-accent: 222 32% 9%;
   --sidebar-accent-foreground: 210 15% 78%;
-  --sidebar-ring: 152 80% 42%;
-  --popover: 222 38% 8%;
+  --sidebar-ring: 270 90% 65%;
+  --popover: 222 45% 6%;
   --popover-foreground: 210 18% 86%;
-  --popover-border: 217 18% 14%;
-  --primary: 152 80% 42%;
-  --primary-foreground: 224 40% 4%;
-  --secondary: 222 32% 12%;
+  --popover-border: 217 18% 12%;
+  --primary: 270 90% 65%;
+  --primary-foreground: 0 0% 4%;
+  --secondary: 222 32% 10%;
   --secondary-foreground: 210 18% 78%;
-  --muted: 222 32% 9%;
-  --muted-foreground: 215 12% 42%;
-  --accent: 38 95% 52%;
-  --accent-foreground: 224 40% 4%;
+  --muted: 222 32% 7%;
+  --muted-foreground: 215 12% 40%;
+  --accent: 211 95% 65%;
+  --accent-foreground: 0 0% 4%;
   --destructive: 0 72% 48%;
   --destructive-foreground: 210 18% 95%;
-  --input: 217 18% 16%;
-  --ring: 152 80% 42%;
+  --input: 217 18% 14%;
+  --ring: 270 90% 65%;
 }
 
 @layer base {
@@ -294,18 +301,32 @@
     inset: -1px;
   }
 
-  /* Signal colours — semantic utilities */
-  .signal-bullish  { color: hsl(152 80% 42%); }
-  .signal-bearish  { color: hsl(0 72% 52%); }
-  .signal-mixed    { color: hsl(38 95% 52%); }
-  .signal-watch    { color: hsl(38 80% 62%); }
-  .signal-neutral  { color: hsl(215 12% 52%); }
+  /* Signal colours — cosmic palette */
+  /* bullish  = neon violet   (was signal-green) */
+  /* mixed    = electric blue (was amber)        */
+  /* watch    = hot pink      (was light amber)  */
+  /* bearish  = signal red    (unchanged)        */
+  /* neutral  = dim slate     (unchanged)        */
 
-  .signal-bg-bullish  { background-color: hsl(152 80% 42% / 0.12); border-color: hsl(152 80% 42% / 0.25); }
-  .signal-bg-bearish  { background-color: hsl(0 72% 48% / 0.12); border-color: hsl(0 72% 48% / 0.25); }
-  .signal-bg-mixed    { background-color: hsl(38 95% 52% / 0.12); border-color: hsl(38 95% 52% / 0.25); }
-  .signal-bg-watch    { background-color: hsl(38 80% 62% / 0.10); border-color: hsl(38 80% 62% / 0.22); }
+  .signal-bullish  { color: hsl(270 90% 65%); }
+  .signal-bearish  { color: hsl(0 72% 54%); }
+  .signal-mixed    { color: hsl(211 95% 65%); }
+  .signal-watch    { color: hsl(320 88% 65%); }
+  .signal-neutral  { color: hsl(215 12% 48%); }
+
+  .signal-bg-bullish  { background-color: hsl(270 90% 65% / 0.12); border-color: hsl(270 90% 65% / 0.28); }
+  .signal-bg-bearish  { background-color: hsl(0 72% 48% / 0.12);   border-color: hsl(0 72% 48% / 0.25); }
+  .signal-bg-mixed    { background-color: hsl(211 95% 65% / 0.12); border-color: hsl(211 95% 65% / 0.28); }
+  .signal-bg-watch    { background-color: hsl(320 88% 65% / 0.10); border-color: hsl(320 88% 65% / 0.25); }
   .signal-bg-neutral  { background-color: hsl(215 12% 42% / 0.10); border-color: hsl(215 12% 42% / 0.20); }
+
+  /* Neon glow — applied to logo and active accents */
+  .neon-glow-violet {
+    filter: drop-shadow(0 0 6px hsl(270 90% 65% / 0.70)) drop-shadow(0 0 14px hsl(270 90% 65% / 0.35));
+  }
+  .neon-text-violet {
+    text-shadow: 0 0 8px hsl(270 90% 65% / 0.65), 0 0 20px hsl(270 90% 65% / 0.30);
+  }
 }
 
 @media print {

@@ -251,3 +251,15 @@ export const GetAlertsResponse = zod.object({
 })
 
 
+/**
+ * Returns all symbols tracked in watchlist.json. Scoreable symbols appear in the ticker pill selector.
+ * @summary Get the canonical watchlist of quote symbols
+ */
+export const GetWatchlistResponse = zod.object({
+  "quotes": zod.array(zod.object({
+  "symbol": zod.string().describe('Yahoo Finance \/ TradingView symbol (e.g. EVN.AX, DXY)'),
+  "scoreable": zod.boolean().describe('If true, symbol appears in the ticker pill selector and supports \/score')
+}))
+})
+
+

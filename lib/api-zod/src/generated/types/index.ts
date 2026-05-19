@@ -39,3 +39,5 @@ export * from './tradeInputAssetType';
 export * from './tradesResponse';
 export * from './tradeState';
 export * from './tradingViewWebhookBody';
+export * from './watchlistEntry';
+export * from './watchlistResponse';

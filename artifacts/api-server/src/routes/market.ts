@@ -4,6 +4,7 @@ import { computeThesisScore, dxySignal, pctSignal, yieldSignal, symbolRead } fro
 import { sharedCache } from "../lib/cache.js";
 import { readJsonFile } from "../lib/dataFiles.js";
 import type { Trade } from "./trades.js";
+import { loadWatchlist } from "./watchlist.js";
 import { buildNewsData } from "./news.js";
 import { buildSessionBrief } from "./session.js";
 
@@ -139,9 +140,10 @@ export async function buildMarketSnapshot() {
   const allYFSymbols = Object.values(SYMBOL_MAP);
   const unique = [...new Set(allYFSymbols)];
 
-  // Load EVN trade config and fetch quotes in parallel
-  const [evnTrade, quotes] = await Promise.all([
+  // Load EVN trade config, watchlist, and market quotes in parallel
+  const [evnTrade, watchlist, quotes] = await Promise.all([
     loadEvnTrade(),
+    loadWatchlist(),
     fetchQuotes(unique),
   ]);
 
@@ -161,16 +163,8 @@ export async function buildMarketSnapshot() {
     ? (evnPrice - evnTrade.entryPrice) * evnTrade.positionSize
     : null;
 
-  const quotesToShow: [string, string][] = [
-    ["DXY", "DXY"], ["US10Y", "US10Y"], ["EURUSD", "EURUSD"], ["USDJPY", "USDJPY"],
-    ["XAUUSD", "XAUUSD"], ["SILVER", "SILVER"], ["GDX", "GDX"], ["GDXJ", "GDXJ"],
-    ["NST.AX", "NST.AX"], ["EVN.AX", "EVN.AX"],
-    ["USDCNH", "USDCNH"], ["AUDUSD", "AUDUSD"], ["HSI", "HSI"], ["NI225", "NI225"], ["COPPER", "COPPER"],
-    ["EUROSTOXX", "EUROSTOXX"], ["DAX", "DAX"], ["UK100", "UK100"],
-    ["OILUSD", "OILUSD"], ["XMM.AX", "XMM.AX"], ["BHP.AX", "BHP.AX"], ["RIO.AX", "RIO.AX"],
-    ["FMG.AX", "FMG.AX"], ["WDS.AX", "WDS.AX"], ["LTR.AX", "LTR.AX"],
-    ["XJO", "XJO"], ["SPX", "SPX"], ["NDX", "NDX"],
-  ];
+  // Quotes array is now driven by watchlist.json — add/remove symbols there
+  const quotesToShow: [string, string][] = watchlist.map((e) => [e.symbol, e.symbol]);
 
   const quotesArr = quotesToShow.map(([display, tvKey]) => {
     const q = byTvKey.get(tvKey);
@@ -206,11 +200,19 @@ export async function buildMarketSnapshot() {
   };
 }
 
-const SUPPORTED_TICKERS = ["EVN.AX", "NST.AX", "BHP.AX", "RIO.AX", "FMG.AX", "WDS.AX", "LTR.AX"];
+/** Module-level cache of scoreable ticker symbols (loaded once from watchlist.json). */
+let _scoreableTickers: string[] | null = null;
+async function getScoreableTickers(): Promise<string[]> {
+  if (_scoreableTickers) return _scoreableTickers;
+  const wl = await loadWatchlist();
+  _scoreableTickers = wl.filter((e) => e.scoreable).map((e) => e.symbol);
+  return _scoreableTickers;
+}
 
 router.get("/score", async (req, res) => {
+  const scoreableTickers = await getScoreableTickers();
   const rawTicker = typeof req.query.ticker === "string" ? req.query.ticker.toUpperCase() : "EVN.AX";
-  const ticker = SUPPORTED_TICKERS.includes(rawTicker) ? rawTicker : "EVN.AX";
+  const ticker = scoreableTickers.includes(rawTicker) ? rawTicker : "EVN.AX";
 
   try {
     // Reuse the cached quote map populated by buildMarketSnapshot().

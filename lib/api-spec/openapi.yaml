@@ -20,6 +20,8 @@ tags:
     description: Trade registry operations
   - name: alerts
     description: TradingView webhook alert operations
+  - name: watchlist
+    description: Watchlist / canonical quote symbol registry
 paths:
   /healthz:
     get:
@@ -191,6 +193,20 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AlertsResponse"
+
+  /watchlist:
+    get:
+      operationId: getWatchlist
+      tags: [watchlist]
+      summary: Get the canonical watchlist of quote symbols
+      description: Returns all symbols tracked in watchlist.json. Scoreable symbols appear in the ticker pill selector.
+      responses:
+        "200":
+          description: Watchlist
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WatchlistResponse"
 
 components:
   schemas:
@@ -672,3 +688,26 @@ components:
             $ref: "#/components/schemas/AlertRecord"
       required:
         - alerts
+
+    WatchlistEntry:
+      type: object
+      properties:
+        symbol:
+          type: string
+          description: Yahoo Finance / TradingView symbol (e.g. EVN.AX, DXY)
+        scoreable:
+          type: boolean
+          description: If true, symbol appears in the ticker pill selector and supports /score
+      required:
+        - symbol
+        - scoreable
+
+    WatchlistResponse:
+      type: object
+      properties:
+        quotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/WatchlistEntry"
+      required:
+        - quotes

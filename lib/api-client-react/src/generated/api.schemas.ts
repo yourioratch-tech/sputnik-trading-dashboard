@@ -261,6 +261,17 @@ export interface AlertsResponse {
   alerts: AlertRecord[];
 }
 
+export interface WatchlistEntry {
+  /** Yahoo Finance / TradingView symbol (e.g. EVN.AX, DXY) */
+  symbol: string;
+  /** If true, symbol appears in the ticker pill selector and supports /score */
+  scoreable: boolean;
+}
+
+export interface WatchlistResponse {
+  quotes: WatchlistEntry[];
+}
+
 export type GetTickerScoreParams = {
 /**
  * ASX ticker to use as the primary tape signal (e.g. EVN.AX, NST.AX, BHP.AX)

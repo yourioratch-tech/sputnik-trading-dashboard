@@ -33,7 +33,8 @@ import type {
   Trade,
   TradeInput,
   TradesResponse,
-  TradingViewWebhookBody
+  TradingViewWebhookBody,
+  WatchlistResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -812,6 +813,84 @@ export function useGetAlerts<TData = Awaited<ReturnType<typeof getAlerts>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetAlertsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWatchlistUrl = () => {
+
+
+
+
+  return `/api/watchlist`
+}
+
+/**
+ * Returns all symbols tracked in watchlist.json. Scoreable symbols appear in the ticker pill selector.
+ * @summary Get the canonical watchlist of quote symbols
+ */
+export const getWatchlist = async ( options?: RequestInit): Promise<WatchlistResponse> => {
+
+  return customFetch<WatchlistResponse>(getGetWatchlistUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWatchlistQueryKey = () => {
+    return [
+    `/api/watchlist`
+    ] as const;
+    }
+
+
+export const getGetWatchlistQueryOptions = <TData = Awaited<ReturnType<typeof getWatchlist>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWatchlistQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWatchlist>>> = ({ signal }) => getWatchlist({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWatchlistQueryResult = NonNullable<Awaited<ReturnType<typeof getWatchlist>>>
+export type GetWatchlistQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the canonical watchlist of quote symbols
+ */
+
+export function useGetWatchlist<TData = Awaited<ReturnType<typeof getWatchlist>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWatchlist>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWatchlistQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
