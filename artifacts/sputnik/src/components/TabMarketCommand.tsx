@@ -157,15 +157,6 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
   const marketQuery = useGetMarketData({
     query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false },
   });
-  const scoreQuery = useGetTickerScore(
-    { ticker: selectedTicker },
-    {
-      query: {
-        queryKey: [...getGetTickerScoreQueryKey({ ticker: selectedTicker }), selectedTicker],
-        refetchInterval: refreshInterval || false,
-      },
-    }
-  );
   const tradesQuery = useGetTrades({
     query: { queryKey: getGetTradesQueryKey(), staleTime: 60_000 },
   });
@@ -173,11 +164,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
     query: { queryKey: getGetWatchlistQueryKey(), staleTime: 5 * 60_000 },
   });
 
-  const loading = marketQuery.isLoading || marketQuery.isFetching;
-  const scoreLoading = scoreQuery.isLoading || scoreQuery.isFetching;
-  const data = marketQuery.data;
-  const score = scoreQuery.data;
-
+  // Resolve selected ticker against watchlist before passing to /score
   const scoreableTickers: string[] =
     watchlistQuery.data?.quotes
       .filter((q) => q.scoreable)
@@ -186,6 +173,21 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
   const resolvedSelected = scoreableTickers.includes(selectedTicker)
     ? selectedTicker
     : scoreableTickers[0] ?? "EVN.AX";
+
+  const scoreQuery = useGetTickerScore(
+    { ticker: resolvedSelected },
+    {
+      query: {
+        queryKey: [...getGetTickerScoreQueryKey({ ticker: resolvedSelected }), resolvedSelected],
+        refetchInterval: refreshInterval || false,
+      },
+    }
+  );
+
+  const loading = marketQuery.isLoading || marketQuery.isFetching;
+  const scoreLoading = scoreQuery.isLoading || scoreQuery.isFetching;
+  const data = marketQuery.data;
+  const score = scoreQuery.data;
 
   const activeTrade =
     tradesQuery.data?.trades.find((t) => t.symbol === resolvedSelected && t.active) ?? null;

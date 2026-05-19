@@ -200,13 +200,17 @@ export async function buildMarketSnapshot() {
   };
 }
 
-/** Module-level cache of scoreable ticker symbols (loaded once from watchlist.json). */
-let _scoreableTickers: string[] | null = null;
+const SCOREABLE_KEY = "scoreable-tickers";
+
+/** Returns scoreable tickers from sharedCache (populated by buildMarketSnapshot or /score itself).
+ *  Cache is cleared by POST /refresh, so watchlist.json changes take effect on next refresh. */
 async function getScoreableTickers(): Promise<string[]> {
-  if (_scoreableTickers) return _scoreableTickers;
+  const cached = sharedCache.get<string[]>(SCOREABLE_KEY);
+  if (cached) return cached;
   const wl = await loadWatchlist();
-  _scoreableTickers = wl.filter((e) => e.scoreable).map((e) => e.symbol);
-  return _scoreableTickers;
+  const tickers = wl.filter((e) => e.scoreable).map((e) => e.symbol);
+  sharedCache.set(SCOREABLE_KEY, tickers);
+  return tickers;
 }
 
 router.get("/score", async (req, res) => {
