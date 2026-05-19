@@ -9,19 +9,26 @@ const NEWS_KEY = "news";
 const CACHE_TTL_MS = 10 * 60 * 1000;
 
 const RSS_FEEDS = [
-  { url: "https://www.kitco.com/rss/kitconews.xml", label: "Kitco" },
-  { url: "https://feeds.content.dowjones.io/public/rss/mw-realtimeheadlines", label: "MarketWatch" },
-  { url: "https://feeds.content.dowjones.io/public/rss/mw-topstories", label: "MarketWatch Top" },
-  { url: "https://feeds.reuters.com/reuters/businessNews", label: "Reuters Business" },
+  { url: "https://www.cnbc.com/id/100003114/device/rss/rss.html", label: "CNBC US" },
+  { url: "https://www.cnbc.com/id/19854910/device/rss/rss.html", label: "CNBC Economy" },
+  { url: "https://www.cnbc.com/id/10001147/device/rss/rss.html", label: "CNBC Bonds" },
+  { url: "https://www.cnbc.com/id/10000115/device/rss/rss.html", label: "CNBC Asia" },
+  { url: "https://www.cnbc.com/id/10000101/device/rss/rss.html", label: "CNBC Europe" },
+  { url: "https://feeds.bbci.co.uk/news/business/rss.xml", label: "BBC Business" },
+  { url: "https://finance.yahoo.com/news/rssindex", label: "Yahoo Finance" },
+  { url: "https://www.mining.com/feed/", label: "Mining.com" },
+  { url: "https://www.investing.com/rss/news_301.rss", label: "Investing.com Metals" },
+  { url: "https://www.investing.com/rss/news_25.rss", label: "Investing.com Forex" },
+  { url: "https://www.abc.net.au/news/feed/51120/rss.xml", label: "ABC Australia Business" },
 ];
 
 const THEME_KEYWORDS: Record<string, string[]> = {
-  "USD / Rates": ["federal reserve", "fed", "dollar", "dxy", "yield", "inflation", "rate", "treasury", "fomc", "interest rate", "powell", "bonds"],
-  "Asia": ["china", "yuan", "renminbi", "cnh", "asia", "japan", "nikkei", "hang seng", "boj", "pboc", "yen", "beijing", "shanghai", "hong kong"],
-  "Europe": ["europe", "ecb", "dax", "stoxx", "ftse", "lagarde", "euro zone", "eurozone", "uk", "germany", "france"],
-  "Gold / EVN": ["gold", "xau", "silver", "gdx", "miner", "evn", "nst", "bullion", "precious metal", "gold price", "gold miner"],
-  "Oil / Supply Chains": ["oil", "crude", "wti", "brent", "opec", "supply chain", "iran", "middle east", "shipping", "energy"],
-  "Australia": ["australia", "asx", "asx200", "rba", "bhp", "rio tinto", "fortescue", "fmg", "aussie", "aud", "reserve bank"],
+  "USD / Rates": ["federal reserve", "fed", "dollar", "dxy", "yield", "inflation", "rate", "treasury", "fomc", "interest rate", "powell", "bonds", "bond market", "10-year", "two-year", "rate cut", "rate hike", "monetary policy", "cpi", "pce", "debt ceiling", "usd", "greenback"],
+  "Asia": ["china", "yuan", "renminbi", "cnh", "asia", "japan", "nikkei", "hang seng", "boj", "pboc", "yen", "beijing", "shanghai", "hong kong", "taiwan", "south korea", "india", "sensex", "kospi", "bse", "samsung", "alibaba", "tencent", "toyota", "softbank", "asian market"],
+  "Europe": ["europe", "ecb", "dax", "stoxx", "ftse", "lagarde", "euro zone", "eurozone", "uk", "germany", "france", "spain", "italy", "boe", "bank of england", "bundesbank", "european", "eu ", "brexit", "sterling", "pound", "euro ", "eur/"],
+  "Gold / EVN": ["gold", "xau", "silver", "gdx", "miner", "evn", "nst", "bullion", "precious metal", "gold price", "gold miner", "newmont", "barrick", "agnico", "copper", "zinc", "mining stock", "evolution mining", "palladium", "platinum"],
+  "Oil / Supply Chains": ["oil", "crude", "wti", "brent", "opec", "supply chain", "iran", "middle east", "shipping", "energy", "natural gas", "lng", "refinery", "gasoline", "petroleum", "saudi", "russia", "ukraine", "pipeline", "tanker"],
+  "Australia": ["australia", "asx", "asx 200", "rba", "bhp", "rio tinto", "fortescue", "fmg", "aussie", "aud", "reserve bank of australia", "sydney", "melbourne", "cba", "westpac", "anz ", "nab ", "woodside", "woolworths", "coles", "macquarie"],
 };
 
 type SignalLevel = "bullish" | "mixed" | "bearish" | "watch" | "neutral";
@@ -100,17 +107,20 @@ function goldEvnMeaning(theme: string, signal: SignalLevel): string {
 export async function buildNewsData() {
   const allItems: { title: string; link: string; pubDate: string; theme: string; signal: SignalLevel }[] = [];
 
-  for (const feed of RSS_FEEDS) {
-    try {
-      const parsed = await parser.parseURL(feed.url).catch(() => null);
-      if (!parsed?.items) continue;
-      for (const item of parsed.items.slice(0, 15)) {
-        const title = item.title ?? "";
-        if (!title) continue;
-        const { theme, signal } = classifyHeadline(title);
-        allItems.push({ title, link: item.link ?? "", pubDate: item.pubDate ?? item.isoDate ?? "", theme, signal });
-      }
-    } catch { /* silent */ }
+  const results = await Promise.allSettled(
+    RSS_FEEDS.map(feed => parser.parseURL(feed.url))
+  );
+
+  for (const result of results) {
+    if (result.status !== "fulfilled") continue;
+    const parsed = result.value;
+    if (!parsed?.items) continue;
+    for (const item of parsed.items.slice(0, 20)) {
+      const title = item.title ?? "";
+      if (!title) continue;
+      const { theme, signal } = classifyHeadline(title);
+      allItems.push({ title, link: item.link ?? "", pubDate: item.pubDate ?? item.isoDate ?? "", theme, signal });
+    }
   }
 
   const themeOrder = ["USD / Rates", "Asia", "Europe", "Gold / EVN", "Oil / Supply Chains", "Australia"];
