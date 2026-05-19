@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   useGetMarketData,
   getGetMarketDataQueryKey,
@@ -144,6 +144,7 @@ function EvnIntradayChart({
 
 export function TabMarketCommand({ refreshInterval }: { refreshInterval: number }) {
   const [selectedTicker, setSelectedTicker] = useState<string>(getInitialTicker);
+  const tradeBlockRef = useRef<HTMLDivElement>(null);
 
   const marketQuery = useGetMarketData({
     query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false },
@@ -214,7 +215,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
   return (
     <div className="space-y-4">
       {/* Trade Block */}
-      <Card className="border-border bg-card/50">
+      <Card ref={tradeBlockRef} className="border-border bg-card/50">
         <CardContent className="p-6">
           {loading && !data ? (
             <div className="space-y-4">
@@ -394,21 +395,27 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
               {data.quotes.map((quote, idx) => {
                 const isSelected = quote.symbol === selectedTicker || quote.symbol === selectedTicker.replace(".AX", "");
-                // Find the SUPPORTED_TICKERS entry that matches this quote cell (if any)
-                const switchTarget = SUPPORTED_TICKERS.find(
-                  (t) => t === quote.symbol || t.replace(".AX", "") === quote.symbol
-                );
-                const isClickable = !!switchTarget && !isSelected;
+                const resolvedTicker = SUPPORTED_TICKERS.includes(quote.symbol)
+                  ? quote.symbol
+                  : SUPPORTED_TICKERS.includes(quote.symbol + ".AX")
+                  ? quote.symbol + ".AX"
+                  : null;
+                const isClickable = resolvedTicker !== null && !isSelected;
                 return (
                   <div
                     key={idx}
-                    onClick={isClickable ? () => handleTickerChange(switchTarget!) : undefined}
+                    onClick={isClickable ? () => {
+                      handleTickerChange(resolvedTicker!);
+                      tradeBlockRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    } : undefined}
                     className={`relative overflow-hidden p-2 border rounded transition-colors ${
+                      isClickable ? "cursor-pointer" : ""
+                    } ${
                       isSelected
                         ? "border-primary bg-primary/10 shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.15)]"
                         : isClickable
-                          ? "border-border/50 bg-background/50 hover:bg-primary/5 hover:border-primary/40 cursor-pointer"
-                          : "border-border/50 bg-background/50"
+                        ? "border-border/50 bg-background/50 hover:bg-muted/30 hover:border-primary/40 hover:ring-1 hover:ring-primary/20"
+                        : "border-border/50 bg-background/50"
                     }`}
                   >
                     {/* Accent bar across top of selected cell */}
