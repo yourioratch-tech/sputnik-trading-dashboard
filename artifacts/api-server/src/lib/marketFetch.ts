@@ -23,7 +23,6 @@ export interface QuoteResult {
 }
 
 const YF_BASE = "https://query1.finance.yahoo.com";
-const YF_BASE2 = "https://query2.finance.yahoo.com";
 
 const HEADERS = {
   "User-Agent": "Mozilla/5.0 (compatible; SPUTNIK-dashboard/1.0)",

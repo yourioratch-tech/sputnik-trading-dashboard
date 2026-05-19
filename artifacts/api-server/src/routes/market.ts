@@ -2,6 +2,8 @@ import { Router } from "express";
 import { fetchQuotes, SYMBOL_MAP } from "../lib/marketFetch.js";
 import { computeThesisScore, dxySignal, pctSignal, yieldSignal, symbolRead } from "../lib/scoring.js";
 import { sharedCache } from "../lib/cache.js";
+import { buildNewsData } from "./news.js";
+import { buildSessionBrief } from "./session.js";
 
 const router = Router();
 
@@ -186,11 +188,19 @@ router.get("/market-data", async (_req, res) => {
 });
 
 router.post("/refresh", async (_req, res) => {
-  // Atomically clear all domain caches so every subsequent GET fetches fresh data
+  // Clear all domain caches atomically before rebuilding
   sharedCache.clearAll();
   try {
-    const snapshot = await buildMarketSnapshot();
+    // Rebuild all three domains in parallel so the response contains fully
+    // populated data for every domain — no lazy-on-next-GET gaps.
+    const [snapshot, newsData, sessionData] = await Promise.all([
+      buildMarketSnapshot(),
+      buildNewsData(),
+      buildSessionBrief(),
+    ]);
     sharedCache.set(MARKET_KEY, snapshot);
+    sharedCache.set("news", newsData);
+    sharedCache.set("session", sessionData);
     res.json({
       success: true,
       fetchedAt: snapshot.fetchedAt,

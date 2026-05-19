@@ -10,12 +10,30 @@ const SESSION_KEY = "session";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
 /**
- * Sector scoring applies macro-alignment weighting:
- * - Gold miners: boosted if gold up + DXY down + yields down
- * - Resources: boosted if copper up + China positive + oil up
- * - Energy: boosted if oil up + global risk-on
- * - Battery metals: boosted if copper up + risk-on + China positive
- * - Global equities: scored purely by index change
+ * Sector scoring methodology (proxy-based, no live heatmap API).
+ *
+ * Because no free programmatic ASX heatmap-flow API exists, sector rankings
+ * are derived from two inputs that are strong proxies for heatmap flow:
+ *
+ * 1. Proxy symbol % change — the average intraday % change of representative
+ *    sector stocks (e.g. EVN.AX + NST.AX for Gold Miners). These are the same
+ *    stocks visible in the TradingView ASX heatmap, so the direction closely
+ *    tracks visible heatmap flow.
+ *
+ * 2. Macro alignment bonus (−0.5 to +0.5 pct points) — adjusts the base score
+ *    based on macro drivers that historically amplify or dampen sector moves:
+ *      - Gold Miners: gold price, DXY, US 10Y yields
+ *      - Resources:   copper, CNH/yuan, DXY
+ *      - Energy:      crude oil (WTI)
+ *      - Battery:     copper, CNH/yuan
+ *      - Global:      no bonus (scored on own index change only)
+ *
+ * RVOL (relative volume): computed from real Yahoo Finance daily volume data
+ * for each stock — today's volume vs. 5-session average — and used to gate
+ * Tier 3 stocks (require RVOL > 1.5x to be flagged as actionable).
+ *
+ * Limitation: proxy % change is a close but imperfect substitute for true
+ * heatmap breadth data. The macro bonus provides directionality correction.
  */
 interface SectorProxy {
   sector: string;
