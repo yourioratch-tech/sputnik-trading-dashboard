@@ -383,13 +383,21 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
               {data.quotes.map((quote, idx) => {
                 const isSelected = quote.symbol === selectedTicker || quote.symbol === selectedTicker.replace(".AX", "");
+                // Find the SUPPORTED_TICKERS entry that matches this quote cell (if any)
+                const switchTarget = SUPPORTED_TICKERS.find(
+                  (t) => t === quote.symbol || t.replace(".AX", "") === quote.symbol
+                );
+                const isClickable = !!switchTarget && !isSelected;
                 return (
                   <div
                     key={idx}
+                    onClick={isClickable ? () => handleTickerChange(switchTarget!) : undefined}
                     className={`relative overflow-hidden p-2 border rounded transition-colors ${
                       isSelected
                         ? "border-primary bg-primary/10 shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.15)]"
-                        : "border-border/50 bg-background/50 hover:bg-muted/30"
+                        : isClickable
+                          ? "border-border/50 bg-background/50 hover:bg-primary/5 hover:border-primary/40 cursor-pointer"
+                          : "border-border/50 bg-background/50"
                     }`}
                   >
                     {/* Accent bar across top of selected cell */}

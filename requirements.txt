@@ -1,0 +1,3 @@
+# Python dependencies for СПУТНИК utility scripts (if any).
+# Primary stack is Node.js — see package.json / pnpm-workspace.yaml.
+# Add Python packages here if scripts/ tools require them.
