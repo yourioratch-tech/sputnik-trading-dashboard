@@ -2,6 +2,8 @@ import { Router } from "express";
 import { fetchQuotes, SYMBOL_MAP } from "../lib/marketFetch.js";
 import { computeThesisScore, dxySignal, pctSignal, yieldSignal, symbolRead } from "../lib/scoring.js";
 import { sharedCache } from "../lib/cache.js";
+import { readJsonFile } from "../lib/dataFiles.js";
+import type { Trade } from "./trades.js";
 import { buildNewsData } from "./news.js";
 import { buildSessionBrief } from "./session.js";
 
@@ -10,8 +12,19 @@ const router = Router();
 const MARKET_KEY = "market";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-const EVN_ENTRY = 12.15;
-const EVN_SIZE = 5950;
+// Fallback constants used when trades.json cannot be read
+const EVN_ENTRY_FALLBACK = 12.15;
+const EVN_SIZE_FALLBACK = 5950;
+
+/** Load the active EVN trade from trades.json; falls back to hardcoded constants. */
+async function loadEvnTrade(): Promise<{ entryPrice: number; positionSize: number }> {
+  try {
+    const data = await readJsonFile<{ trades: Trade[] }>("trades.json");
+    const evn = data.trades.find((t) => t.symbol === "EVN.AX" && t.active);
+    if (evn) return { entryPrice: evn.entry_price, positionSize: evn.position_size };
+  } catch { /* ignore — file may not exist in dev */ }
+  return { entryPrice: EVN_ENTRY_FALLBACK, positionSize: EVN_SIZE_FALLBACK };
+}
 
 type SignalLevel = "bullish" | "mixed" | "bearish" | "watch" | "neutral";
 
@@ -126,9 +139,11 @@ export async function buildMarketSnapshot() {
   const allYFSymbols = Object.values(SYMBOL_MAP);
   const unique = [...new Set(allYFSymbols)];
 
-  // fetchQuotes already extracts 1-minute candle data from the intraday payload
-  // for every symbol — no extra Yahoo Finance call needed.
-  const quotes = await fetchQuotes(unique);
+  // Load EVN trade config and fetch quotes in parallel
+  const [evnTrade, quotes] = await Promise.all([
+    loadEvnTrade(),
+    fetchQuotes(unique),
+  ]);
 
   const byTvKey = new Map<string, any>();
   for (const [tvSym, yfSym] of Object.entries(SYMBOL_MAP)) {
@@ -142,7 +157,9 @@ export async function buildMarketSnapshot() {
   const thesis = computeThesisScore(byTvKey, "EVN.AX");
   const evnQ = byTvKey.get("EVN.AX");
   const evnPrice = evnQ?.price ?? null;
-  const estimatedPnl = evnPrice !== null ? (evnPrice - EVN_ENTRY) * EVN_SIZE : null;
+  const estimatedPnl = evnPrice !== null
+    ? (evnPrice - evnTrade.entryPrice) * evnTrade.positionSize
+    : null;
 
   const quotesToShow: [string, string][] = [
     ["DXY", "DXY"], ["US10Y", "US10Y"], ["EURUSD", "EURUSD"], ["USDJPY", "USDJPY"],
@@ -175,8 +192,8 @@ export async function buildMarketSnapshot() {
     evn: {
       symbol: "EVN.AX",
       price: evnPrice,
-      entryPrice: EVN_ENTRY,
-      positionSize: EVN_SIZE,
+      entryPrice: evnTrade.entryPrice,
+      positionSize: evnTrade.positionSize,
       estimatedPnl,
       thesisHealthScore: thesis.score,
       tradeState: thesis.state,

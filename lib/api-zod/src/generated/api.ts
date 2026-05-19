@@ -158,3 +158,96 @@ export const TriggerRefreshResponse = zod.object({
 })
 
 
+/**
+ * Returns all trades from trades.json
+ * @summary Get trade registry
+ */
+export const GetTradesResponse = zod.object({
+  "trades": zod.array(zod.object({
+  "symbol": zod.string(),
+  "name": zod.string(),
+  "asset_type": zod.enum(['gold_miner', 'oil_stock', 'iron_ore_miner', 'bank', 'index', 'currency']),
+  "entry_price": zod.number(),
+  "position_size": zod.number(),
+  "key_levels": zod.object({
+  "support": zod.array(zod.number()).optional(),
+  "resistance": zod.array(zod.number()).optional(),
+  "target": zod.number().nullish(),
+  "stop": zod.number().nullish(),
+  "notes": zod.string().optional()
+}),
+  "active": zod.boolean()
+}))
+})
+
+
+/**
+ * Upserts a trade by symbol in trades.json
+ * @summary Add or update a trade
+ */
+export const UpsertTradeBody = zod.object({
+  "symbol": zod.string(),
+  "name": zod.string().optional(),
+  "asset_type": zod.enum(['gold_miner', 'oil_stock', 'iron_ore_miner', 'bank', 'index', 'currency']).optional(),
+  "entry_price": zod.number().optional(),
+  "position_size": zod.number().optional(),
+  "key_levels": zod.object({
+  "support": zod.array(zod.number()).optional(),
+  "resistance": zod.array(zod.number()).optional(),
+  "target": zod.number().nullish(),
+  "stop": zod.number().nullish(),
+  "notes": zod.string().optional()
+}).optional(),
+  "active": zod.boolean().optional()
+})
+
+export const UpsertTradeResponse = zod.object({
+  "symbol": zod.string(),
+  "name": zod.string(),
+  "asset_type": zod.enum(['gold_miner', 'oil_stock', 'iron_ore_miner', 'bank', 'index', 'currency']),
+  "entry_price": zod.number(),
+  "position_size": zod.number(),
+  "key_levels": zod.object({
+  "support": zod.array(zod.number()).optional(),
+  "resistance": zod.array(zod.number()).optional(),
+  "target": zod.number().nullish(),
+  "stop": zod.number().nullish(),
+  "notes": zod.string().optional()
+}),
+  "active": zod.boolean()
+})
+
+
+/**
+ * Accepts any JSON body from a TradingView webhook. Validates X-Alert-Secret header (or body.secret) when TV_ALERT_SECRET env var is set. Appends the sanitised payload to alerts.jsonl.
+
+ * @summary Ingest a TradingView webhook alert
+ */
+export const IngestTradingViewAlertBody = zod.record(zod.string(), zod.unknown()).describe('Arbitrary JSON payload from a TradingView webhook alert')
+
+export const IngestTradingViewAlertResponse = zod.object({
+  "ok": zod.boolean(),
+  "receivedAt": zod.string()
+})
+
+
+/**
+ * Returns recent alerts from alerts.jsonl, most recent first
+ * @summary Get recent TradingView alerts
+ */
+export const getAlertsQueryLimitDefault = 50;
+export const getAlertsQueryLimitMax = 500;
+
+
+
+export const GetAlertsQueryParams = zod.object({
+  "limit": zod.coerce.number().max(getAlertsQueryLimitMax).default(getAlertsQueryLimitDefault)
+})
+
+export const GetAlertsResponse = zod.object({
+  "alerts": zod.array(zod.object({
+  "_receivedAt": zod.string().optional()
+}))
+})
+
+

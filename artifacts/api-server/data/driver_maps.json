@@ -1,0 +1,131 @@
+{
+  "gold_miner": {
+    "description": "ASX gold mining stocks (EVN, NST, STO etc.)",
+    "primary_drivers": [
+      "XAUUSD",
+      "XAUAUD",
+      "DXY",
+      "GDX"
+    ],
+    "macro_headwinds": [
+      "US10Y",
+      "USDJPY"
+    ],
+    "sector_proxies": [
+      "GDX",
+      "GDXJ"
+    ],
+    "signal_weights": {
+      "gold_usd": 0.35,
+      "gold_aud": 0.25,
+      "dxy": 0.15,
+      "us_yields": 0.15,
+      "gdx_miners": 0.10
+    }
+  },
+  "oil_stock": {
+    "description": "ASX oil & gas stocks (WDS, STO etc.)",
+    "primary_drivers": [
+      "OILUSD",
+      "AUDUSD",
+      "DXY"
+    ],
+    "macro_headwinds": [
+      "US10Y"
+    ],
+    "sector_proxies": [
+      "XEJ.AX"
+    ],
+    "signal_weights": {
+      "oil_price": 0.40,
+      "dxy": 0.20,
+      "aud_usd": 0.20,
+      "us_yields": 0.20
+    }
+  },
+  "iron_ore_miner": {
+    "description": "ASX iron ore / diversified miners (BHP, RIO, FMG etc.)",
+    "primary_drivers": [
+      "IRON_ORE",
+      "USDCNH",
+      "COPPER",
+      "HSI"
+    ],
+    "macro_headwinds": [
+      "DXY",
+      "US10Y"
+    ],
+    "sector_proxies": [
+      "XMM.AX",
+      "BHP.AX"
+    ],
+    "signal_weights": {
+      "iron_ore": 0.30,
+      "china_yuan": 0.20,
+      "copper": 0.20,
+      "hsi": 0.15,
+      "dxy": 0.15
+    }
+  },
+  "bank": {
+    "description": "ASX banks (CBA, WBC, ANZ, NAB etc.)",
+    "primary_drivers": [
+      "RBA_RATE",
+      "AU10Y",
+      "AUDUSD"
+    ],
+    "macro_headwinds": [
+      "CREDIT_SPREADS"
+    ],
+    "sector_proxies": [
+      "XFJ.AX"
+    ],
+    "signal_weights": {
+      "rate_expectations": 0.40,
+      "aud_usd": 0.30,
+      "global_risk": 0.30
+    }
+  },
+  "index": {
+    "description": "ASX index / ETF products (XJO, NDQ etc.)",
+    "primary_drivers": [
+      "SPX",
+      "NDX",
+      "VIX",
+      "AUDUSD"
+    ],
+    "macro_headwinds": [
+      "US10Y",
+      "DXY"
+    ],
+    "sector_proxies": [
+      "SPX",
+      "NI225"
+    ],
+    "signal_weights": {
+      "spx": 0.35,
+      "ndx": 0.25,
+      "vix": 0.20,
+      "aud_usd": 0.20
+    }
+  },
+  "currency": {
+    "description": "Forex / currency pairs (AUDUSD, USDCNH etc.)",
+    "primary_drivers": [
+      "DXY",
+      "COMMODITIES",
+      "RISK_APPETITE"
+    ],
+    "macro_headwinds": [
+      "GLOBAL_YIELDS"
+    ],
+    "sector_proxies": [
+      "DXY"
+    ],
+    "signal_weights": {
+      "dxy": 0.40,
+      "commodity_complex": 0.30,
+      "risk_sentiment": 0.30
+    }
+  }
+}

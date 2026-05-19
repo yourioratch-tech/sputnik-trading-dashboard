@@ -184,10 +184,94 @@ export interface RefreshResult {
   message: string;
 }
 
+export interface KeyLevels {
+  support?: number[];
+  resistance?: number[];
+  /** @nullable */
+  target?: number | null;
+  /** @nullable */
+  stop?: number | null;
+  notes?: string;
+}
+
+export type TradeAssetType = typeof TradeAssetType[keyof typeof TradeAssetType];
+
+
+export const TradeAssetType = {
+  gold_miner: 'gold_miner',
+  oil_stock: 'oil_stock',
+  iron_ore_miner: 'iron_ore_miner',
+  bank: 'bank',
+  index: 'index',
+  currency: 'currency',
+} as const;
+
+export interface Trade {
+  symbol: string;
+  name: string;
+  asset_type: TradeAssetType;
+  entry_price: number;
+  position_size: number;
+  key_levels: KeyLevels;
+  active: boolean;
+}
+
+export type TradeInputAssetType = typeof TradeInputAssetType[keyof typeof TradeInputAssetType];
+
+
+export const TradeInputAssetType = {
+  gold_miner: 'gold_miner',
+  oil_stock: 'oil_stock',
+  iron_ore_miner: 'iron_ore_miner',
+  bank: 'bank',
+  index: 'index',
+  currency: 'currency',
+} as const;
+
+export interface TradeInput {
+  symbol: string;
+  name?: string;
+  asset_type?: TradeInputAssetType;
+  entry_price?: number;
+  position_size?: number;
+  key_levels?: KeyLevels;
+  active?: boolean;
+}
+
+export interface TradesResponse {
+  trades: Trade[];
+}
+
+/**
+ * Arbitrary JSON payload from a TradingView webhook alert
+ */
+export interface TradingViewWebhookBody { [key: string]: unknown }
+
+export interface AlertIngested {
+  ok: boolean;
+  receivedAt: string;
+}
+
+export interface AlertRecord {
+  _receivedAt?: string;
+  [key: string]: unknown;
+ }
+
+export interface AlertsResponse {
+  alerts: AlertRecord[];
+}
+
 export type GetTickerScoreParams = {
 /**
  * ASX ticker to use as the primary tape signal (e.g. EVN.AX, NST.AX, BHP.AX)
  */
 ticker?: string;
+};
+
+export type GetAlertsParams = {
+/**
+ * @maximum 500
+ */
+limit?: number;
 };
 

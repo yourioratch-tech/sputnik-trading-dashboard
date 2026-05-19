@@ -1,0 +1,19 @@
+{
+  "trades": [
+    {
+      "symbol": "EVN.AX",
+      "name": "Evolution Mining",
+      "asset_type": "gold_miner",
+      "entry_price": 12.15,
+      "position_size": 5950,
+      "key_levels": {
+        "support": [11.50, 11.80],
+        "resistance": [12.50, 13.00],
+        "target": 13.50,
+        "stop": 11.20,
+        "notes": "Core gold miner position. Entry after consolidation breakout above $12."
+      },
+      "active": true
+    }
+  ]
+}

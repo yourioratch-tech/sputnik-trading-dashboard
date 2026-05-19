@@ -16,6 +16,10 @@ tags:
     description: News radar operations
   - name: session
     description: Session briefing operations
+  - name: trades
+    description: Trade registry operations
+  - name: alerts
+    description: TradingView webhook alert operations
 paths:
   /healthz:
     get:
@@ -108,6 +112,85 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RefreshResult"
+
+  /trades:
+    get:
+      operationId: getTrades
+      tags: [trades]
+      summary: Get trade registry
+      description: Returns all trades from trades.json
+      responses:
+        "200":
+          description: Trade list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TradesResponse"
+    post:
+      operationId: upsertTrade
+      tags: [trades]
+      summary: Add or update a trade
+      description: Upserts a trade by symbol in trades.json
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradeInput"
+      responses:
+        "200":
+          description: Saved trade
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Trade"
+
+  /tradingview-alert:
+    post:
+      operationId: ingestTradingViewAlert
+      tags: [alerts]
+      summary: Ingest a TradingView webhook alert
+      description: >
+        Accepts any JSON body from a TradingView webhook.
+        Validates X-Alert-Secret header (or body.secret) when TV_ALERT_SECRET env var is set.
+        Appends the sanitised payload to alerts.jsonl.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TradingViewWebhookBody"
+      responses:
+        "200":
+          description: Alert accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertIngested"
+        "401":
+          description: Unauthorized — invalid or missing alert secret
+
+  /alerts:
+    get:
+      operationId: getAlerts
+      tags: [alerts]
+      summary: Get recent TradingView alerts
+      description: Returns recent alerts from alerts.jsonl, most recent first
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 50
+            maximum: 500
+      responses:
+        "200":
+          description: Alert list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AlertsResponse"
 
 components:
   schemas:
@@ -480,3 +563,112 @@ components:
         - success
         - fetchedAt
         - message
+
+    KeyLevels:
+      type: object
+      properties:
+        support:
+          type: array
+          items:
+            type: number
+        resistance:
+          type: array
+          items:
+            type: number
+        target:
+          type: ["number", "null"]
+        stop:
+          type: ["number", "null"]
+        notes:
+          type: string
+
+    Trade:
+      type: object
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        asset_type:
+          type: string
+          enum: [gold_miner, oil_stock, iron_ore_miner, bank, index, currency]
+        entry_price:
+          type: number
+        position_size:
+          type: number
+        key_levels:
+          $ref: "#/components/schemas/KeyLevels"
+        active:
+          type: boolean
+      required:
+        - symbol
+        - name
+        - asset_type
+        - entry_price
+        - position_size
+        - key_levels
+        - active
+
+    TradeInput:
+      type: object
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        asset_type:
+          type: string
+          enum: [gold_miner, oil_stock, iron_ore_miner, bank, index, currency]
+        entry_price:
+          type: number
+        position_size:
+          type: number
+        key_levels:
+          $ref: "#/components/schemas/KeyLevels"
+        active:
+          type: boolean
+      required:
+        - symbol
+
+    TradesResponse:
+      type: object
+      properties:
+        trades:
+          type: array
+          items:
+            $ref: "#/components/schemas/Trade"
+      required:
+        - trades
+
+    TradingViewWebhookBody:
+      type: object
+      description: Arbitrary JSON payload from a TradingView webhook alert
+      additionalProperties: true
+
+    AlertIngested:
+      type: object
+      properties:
+        ok:
+          type: boolean
+        receivedAt:
+          type: string
+      required:
+        - ok
+        - receivedAt
+
+    AlertRecord:
+      type: object
+      properties:
+        _receivedAt:
+          type: string
+      additionalProperties: true
+
+    AlertsResponse:
+      type: object
+      properties:
+        alerts:
+          type: array
+          items:
+            $ref: "#/components/schemas/AlertRecord"
+      required:
+        - alerts

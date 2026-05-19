@@ -4,6 +4,8 @@ import {
   getGetMarketDataQueryKey,
   useGetTickerScore,
   getGetTickerScoreQueryKey,
+  useGetTrades,
+  getGetTradesQueryKey,
 } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,8 +23,6 @@ import {
 
 const SUPPORTED_TICKERS = ["EVN.AX", "NST.AX", "BHP.AX", "RIO.AX", "FMG.AX", "WDS.AX", "LTR.AX"];
 const STORAGE_KEY = "sputnik_selected_ticker";
-const EVN_ENTRY = 12.15;
-const EVN_SIZE = 5950;
 
 function getInitialTicker(): string {
   try {
@@ -157,11 +157,20 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
       },
     }
   );
+  const tradesQuery = useGetTrades({
+    query: { queryKey: getGetTradesQueryKey(), staleTime: 60_000 },
+  });
 
   const loading = marketQuery.isLoading || marketQuery.isFetching;
   const scoreLoading = scoreQuery.isLoading || scoreQuery.isFetching;
   const data = marketQuery.data;
   const score = scoreQuery.data;
+
+  // Find active trade for the currently selected ticker (if one exists in trades.json)
+  const activeTrade = tradesQuery.data?.trades.find(
+    (t) => t.symbol === selectedTicker && t.active
+  ) ?? null;
+  const hasTrade = activeTrade !== null;
 
   const handleTickerChange = (ticker: string) => {
     setSelectedTicker(ticker);
@@ -196,8 +205,10 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
   const isEVN = selectedTicker === "EVN.AX";
   const tickerLabel = selectedTicker.replace(".AX", "");
 
-  const evnPnl = isEVN && currentPrice != null
-    ? (currentPrice - EVN_ENTRY) * EVN_SIZE
+  const entryPrice = activeTrade?.entry_price ?? null;
+  const positionSize = activeTrade?.position_size ?? null;
+  const tradePnl = hasTrade && currentPrice != null && entryPrice != null && positionSize != null
+    ? (currentPrice - entryPrice) * positionSize
     : null;
 
   return (
@@ -259,7 +270,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
               </div>
 
               {/* Stats grid */}
-              <div className={`grid gap-4 ${isEVN ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-3"}`}>
+              <div className={`grid gap-4 ${hasTrade ? "grid-cols-2 lg:grid-cols-5" : "grid-cols-2 lg:grid-cols-3"}`}>
                 <div className="p-3 bg-background/50 rounded-md border border-border/50">
                   <div className="text-[10px] uppercase text-muted-foreground mb-1">Current Price</div>
                   <div className="font-mono text-lg">
@@ -272,20 +283,20 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
                   )}
                 </div>
 
-                {isEVN && (
+                {hasTrade && entryPrice != null && positionSize != null && (
                   <>
                     <div className="p-3 bg-background/50 rounded-md border border-border/50">
                       <div className="text-[10px] uppercase text-muted-foreground mb-1">Entry Price</div>
-                      <div className="font-mono text-lg">${EVN_ENTRY.toFixed(2)}</div>
+                      <div className="font-mono text-lg">${entryPrice.toFixed(2)}</div>
                     </div>
                     <div className="p-3 bg-background/50 rounded-md border border-border/50">
                       <div className="text-[10px] uppercase text-muted-foreground mb-1">Position Size</div>
-                      <div className="font-mono text-lg">{EVN_SIZE.toLocaleString()}</div>
+                      <div className="font-mono text-lg">{positionSize.toLocaleString()}</div>
                     </div>
                     <div className="p-3 bg-background/50 rounded-md border border-border/50">
                       <div className="text-[10px] uppercase text-muted-foreground mb-1">Est P/L</div>
-                      <div className={`font-mono text-lg ${evnPnl != null && evnPnl >= 0 ? "text-[hsl(152,80%,46%)]" : "text-[hsl(0,72%,54%)]"}`}>
-                        {evnPnl != null ? `$${evnPnl.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : "—"}
+                      <div className={`font-mono text-lg ${tradePnl != null && tradePnl >= 0 ? "text-[hsl(152,80%,46%)]" : "text-[hsl(0,72%,54%)]"}`}>
+                        {tradePnl != null ? `$${tradePnl.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : "—"}
                       </div>
                     </div>
                   </>
@@ -300,7 +311,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
                 </div>
               </div>
 
-              {/* EVN intraday chart — only shown when EVN is selected */}
+              {/* Intraday chart — only shown when EVN is selected (candles only available for EVN from API) */}
               {isEVN && (
                 <div className="mt-4 border border-border/40 rounded-md bg-background/30 px-2 pt-3 pb-1">
                   <div className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1 px-1">
@@ -308,7 +319,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
                   </div>
                   <EvnIntradayChart
                     data={data.intradayChart ?? []}
-                    entryPrice={EVN_ENTRY}
+                    entryPrice={entryPrice ?? 0}
                     currentPrice={currentPrice ?? null}
                   />
                 </div>

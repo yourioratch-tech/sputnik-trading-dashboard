@@ -20,17 +20,24 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AlertIngested,
+  AlertsResponse,
+  GetAlertsParams,
   GetTickerScoreParams,
   HealthStatus,
   MarketSnapshot,
   NewsRadar,
   RefreshResult,
   SessionBrief,
-  TickerScore
+  TickerScore,
+  Trade,
+  TradeInput,
+  TradesResponse,
+  TradingViewWebhookBody
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
-import type { ErrorType } from '../custom-fetch';
+import type { ErrorType , BodyType } from '../custom-fetch';
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -508,4 +515,312 @@ export const useTriggerRefresh = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getTriggerRefreshMutationOptions(options));
     }
+
+export const getGetTradesUrl = () => {
+
+
+
+
+  return `/api/trades`
+}
+
+/**
+ * Returns all trades from trades.json
+ * @summary Get trade registry
+ */
+export const getTrades = async ( options?: RequestInit): Promise<TradesResponse> => {
+
+  return customFetch<TradesResponse>(getGetTradesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetTradesQueryKey = () => {
+    return [
+    `/api/trades`
+    ] as const;
+    }
+
+
+export const getGetTradesQueryOptions = <TData = Awaited<ReturnType<typeof getTrades>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrades>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetTradesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getTrades>>> = ({ signal }) => getTrades({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getTrades>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetTradesQueryResult = NonNullable<Awaited<ReturnType<typeof getTrades>>>
+export type GetTradesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get trade registry
+ */
+
+export function useGetTrades<TData = Awaited<ReturnType<typeof getTrades>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getTrades>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetTradesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpsertTradeUrl = () => {
+
+
+
+
+  return `/api/trades`
+}
+
+/**
+ * Upserts a trade by symbol in trades.json
+ * @summary Add or update a trade
+ */
+export const upsertTrade = async (tradeInput: TradeInput, options?: RequestInit): Promise<Trade> => {
+
+  return customFetch<Trade>(getUpsertTradeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tradeInput,)
+  }
+);}
+
+
+
+
+export const getUpsertTradeMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertTrade>>, TError,{data: BodyType<TradeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof upsertTrade>>, TError,{data: BodyType<TradeInput>}, TContext> => {
+
+const mutationKey = ['upsertTrade'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof upsertTrade>>, {data: BodyType<TradeInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  upsertTrade(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpsertTradeMutationResult = NonNullable<Awaited<ReturnType<typeof upsertTrade>>>
+    export type UpsertTradeMutationBody = BodyType<TradeInput>
+    export type UpsertTradeMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add or update a trade
+ */
+export const useUpsertTrade = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof upsertTrade>>, TError,{data: BodyType<TradeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof upsertTrade>>,
+        TError,
+        {data: BodyType<TradeInput>},
+        TContext
+      > => {
+      return useMutation(getUpsertTradeMutationOptions(options));
+    }
+
+export const getIngestTradingViewAlertUrl = () => {
+
+
+
+
+  return `/api/tradingview-alert`
+}
+
+/**
+ * Accepts any JSON body from a TradingView webhook. Validates X-Alert-Secret header (or body.secret) when TV_ALERT_SECRET env var is set. Appends the sanitised payload to alerts.jsonl.
+
+ * @summary Ingest a TradingView webhook alert
+ */
+export const ingestTradingViewAlert = async (tradingViewWebhookBody: TradingViewWebhookBody, options?: RequestInit): Promise<AlertIngested> => {
+
+  return customFetch<AlertIngested>(getIngestTradingViewAlertUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tradingViewWebhookBody,)
+  }
+);}
+
+
+
+
+export const getIngestTradingViewAlertMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestTradingViewAlert>>, TError,{data: BodyType<TradingViewWebhookBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ingestTradingViewAlert>>, TError,{data: BodyType<TradingViewWebhookBody>}, TContext> => {
+
+const mutationKey = ['ingestTradingViewAlert'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ingestTradingViewAlert>>, {data: BodyType<TradingViewWebhookBody>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  ingestTradingViewAlert(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IngestTradingViewAlertMutationResult = NonNullable<Awaited<ReturnType<typeof ingestTradingViewAlert>>>
+    export type IngestTradingViewAlertMutationBody = BodyType<TradingViewWebhookBody>
+    export type IngestTradingViewAlertMutationError = ErrorType<void>
+
+    /**
+ * @summary Ingest a TradingView webhook alert
+ */
+export const useIngestTradingViewAlert = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ingestTradingViewAlert>>, TError,{data: BodyType<TradingViewWebhookBody>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof ingestTradingViewAlert>>,
+        TError,
+        {data: BodyType<TradingViewWebhookBody>},
+        TContext
+      > => {
+      return useMutation(getIngestTradingViewAlertMutationOptions(options));
+    }
+
+export const getGetAlertsUrl = (params?: GetAlertsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/alerts?${stringifiedParams}` : `/api/alerts`
+}
+
+/**
+ * Returns recent alerts from alerts.jsonl, most recent first
+ * @summary Get recent TradingView alerts
+ */
+export const getAlerts = async (params?: GetAlertsParams, options?: RequestInit): Promise<AlertsResponse> => {
+
+  return customFetch<AlertsResponse>(getGetAlertsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAlertsQueryKey = (params?: GetAlertsParams,) => {
+    return [
+    `/api/alerts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAlertsQueryOptions = <TData = Awaited<ReturnType<typeof getAlerts>>, TError = ErrorType<unknown>>(params?: GetAlertsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAlertsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAlerts>>> = ({ signal }) => getAlerts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAlerts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof getAlerts>>>
+export type GetAlertsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get recent TradingView alerts
+ */
+
+export function useGetAlerts<TData = Awaited<ReturnType<typeof getAlerts>>, TError = ErrorType<unknown>>(
+ params?: GetAlertsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetAlertsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
