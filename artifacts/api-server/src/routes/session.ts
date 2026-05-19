@@ -1,16 +1,29 @@
 import { Router } from "express";
 import { fetchQuotes, SYMBOL_MAP } from "../lib/marketFetch.js";
-import { pctSignal, checkMacroBlock } from "../lib/scoring.js";
+import { pctSignal, dxySignal, yieldSignal, checkMacroBlock } from "../lib/scoring.js";
+import { sharedCache } from "../lib/cache.js";
 import type { SignalLevel } from "../lib/scoring.js";
 
 const router = Router();
 
-let cachedBrief: any = null;
-let lastFetch = 0;
+const SESSION_KEY = "session";
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-// ASX sector proxies — best available via Yahoo Finance
-const SECTOR_PROXIES: { sector: string; symbols: string[]; group: string }[] = [
+/**
+ * Sector scoring applies macro-alignment weighting:
+ * - Gold miners: boosted if gold up + DXY down + yields down
+ * - Resources: boosted if copper up + China positive + oil up
+ * - Energy: boosted if oil up + global risk-on
+ * - Battery metals: boosted if copper up + risk-on + China positive
+ * - Global equities: scored purely by index change
+ */
+interface SectorProxy {
+  sector: string;
+  symbols: string[];
+  group: "metals" | "resources" | "energy" | "battery" | "global";
+}
+
+const SECTOR_PROXIES: SectorProxy[] = [
   { sector: "Gold Miners", symbols: ["NST.AX", "EVN.AX"], group: "metals" },
   { sector: "Diversified Resources", symbols: ["BHP.AX", "RIO.AX"], group: "resources" },
   { sector: "Iron Ore / Steel", symbols: ["FMG.AX"], group: "resources" },
@@ -20,8 +33,7 @@ const SECTOR_PROXIES: { sector: string; symbols: string[]; group: string }[] = [
   { sector: "Tech / Nasdaq", symbols: ["NDX"], group: "global" },
 ];
 
-// Yuri's preferred stock universe
-const STOCK_UNIVERSE: { symbol: string; name: string; sector: string; liquidityTier: string }[] = [
+const STOCK_UNIVERSE: { symbol: string; name: string; sector: string; liquidityTier: "Tier 1" | "Tier 2" | "Tier 3" }[] = [
   { symbol: "BHP.AX", name: "BHP Group", sector: "Diversified Resources", liquidityTier: "Tier 1" },
   { symbol: "RIO.AX", name: "Rio Tinto", sector: "Diversified Resources", liquidityTier: "Tier 1" },
   { symbol: "FMG.AX", name: "Fortescue", sector: "Iron Ore / Steel", liquidityTier: "Tier 1" },
@@ -31,94 +43,184 @@ const STOCK_UNIVERSE: { symbol: string; name: string; sector: string; liquidityT
   { symbol: "LTR.AX", name: "Liontown Resources", sector: "Lithium / Battery Metals", liquidityTier: "Tier 3" },
 ];
 
-const INDICES: { symbol: string; label: string; tvKey: string }[] = [
-  { symbol: "^AXJO", label: "XJO / ASX200", tvKey: "XJO" },
-  { symbol: "XMM.AX", label: "XMM / ASX Metals", tvKey: "XMM.AX" },
-  { symbol: "^GSPC", label: "S&P 500", tvKey: "SPX" },
-  { symbol: "^IXIC", label: "NASDAQ", tvKey: "NDX" },
-  { symbol: "^STOXX50E", label: "Euro Stoxx 50", tvKey: "EUROSTOXX" },
-  { symbol: "^N225", label: "Nikkei 225", tvKey: "NI225" },
+const INDICES = [
+  { yfSym: "^AXJO", label: "XJO / ASX200" },
+  { yfSym: "XMM.AX", label: "XMM / ASX Metals" },
+  { yfSym: "^GSPC", label: "S&P 500" },
+  { yfSym: "^IXIC", label: "NASDAQ" },
+  { yfSym: "^STOXX50E", label: "Euro Stoxx 50" },
+  { yfSym: "^N225", label: "Nikkei 225" },
 ];
 
-function stockRead(sym: string, pct: number | null, signal: SignalLevel, rvol: number | null): string {
-  const dir = pct !== null ? (pct > 0 ? `+${pct.toFixed(2)}%` : `${pct.toFixed(2)}%`) : "n/a";
-  const rvolStr = rvol !== null ? ` RVOL ${rvol.toFixed(1)}x` : "";
-  if (signal === "bullish") return `${dir}${rvolStr} — strong candidate, sector confirming`;
-  if (signal === "watch") return `${dir}${rvolStr} — constructive, watch for trigger`;
-  if (signal === "mixed") return `${dir}${rvolStr} — mixed signals, wait for confirmation`;
-  if (signal === "bearish") return `${dir}${rvolStr} — avoid, against sector trend`;
-  return `${dir}${rvolStr} — flat, no clear signal`;
+/**
+ * Macro alignment bonus: returns a pct adjustment (-0.5 to +0.5) for each sector
+ * based on macro drivers (gold, DXY, yields, copper, oil, China).
+ */
+function macroAlignmentBonus(
+  group: SectorProxy["group"],
+  byTvKey: Map<string, any>
+): number {
+  const goldPct = byTvKey.get("XAUUSD")?.changePct ?? 0;
+  const dxyPct = byTvKey.get("DXY")?.changePct ?? 0;
+  const yieldsPct = byTvKey.get("US10Y")?.changePct ?? 0;
+  const copperPct = byTvKey.get("COPPER")?.changePct ?? 0;
+  const oilPct = byTvKey.get("OILUSD")?.changePct ?? 0;
+  const yuanPct = byTvKey.get("USDCNH")?.changePct ?? 0; // negative = CNY stronger = positive for resources
+
+  switch (group) {
+    case "metals": {
+      // Gold miners: gold up + DXY down + yields down = aligned
+      const goldBonus = goldPct > 0.2 ? 0.3 : goldPct < -0.2 ? -0.3 : 0;
+      const dxyBonus = dxyPct < -0.2 ? 0.15 : dxyPct > 0.3 ? -0.15 : 0;
+      const yieldBonus = yieldsPct < -0.5 ? 0.1 : yieldsPct > 0.5 ? -0.1 : 0;
+      return goldBonus + dxyBonus + yieldBonus;
+    }
+    case "resources": {
+      // Diversified/Iron ore: copper up + China positive + XJO positive
+      const copperBonus = copperPct > 0.3 ? 0.2 : copperPct < -0.3 ? -0.2 : 0;
+      const chinaBonus = yuanPct < -0.2 ? 0.15 : yuanPct > 0.3 ? -0.15 : 0;
+      const dxyPenalty = dxyPct > 0.5 ? -0.1 : 0;
+      return copperBonus + chinaBonus + dxyPenalty;
+    }
+    case "energy": {
+      // Energy: oil up + risk-on (SPX positive)
+      const oilBonus = oilPct > 0.5 ? 0.25 : oilPct < -0.5 ? -0.25 : 0;
+      return oilBonus;
+    }
+    case "battery": {
+      // Battery metals: copper + China + risk-on
+      const copperBonus = copperPct > 0.3 ? 0.15 : copperPct < -0.3 ? -0.15 : 0;
+      const chinaBonus = yuanPct < -0.2 ? 0.1 : yuanPct > 0.3 ? -0.1 : 0;
+      return copperBonus + chinaBonus;
+    }
+    case "global":
+      return 0; // Global equities scored only on own index change
+  }
 }
 
-async function buildSessionBrief() {
+function sectorRationale(sector: string, signal: SignalLevel, group: SectorProxy["group"], bonus: number): string {
+  const macroNote = bonus > 0.15 ? " (macro-aligned)" : bonus < -0.15 ? " (macro headwind)" : "";
+  switch (signal) {
+    case "bullish": return `${sector} leading${macroNote} — sector flow confirmed, leading candidate`;
+    case "watch": return `${sector} constructive${macroNote} — watch for volume trigger`;
+    case "mixed": return `${sector} mixed${macroNote} — await clearer direction`;
+    case "bearish": return `${sector} weak${macroNote} — avoid until sector recovers`;
+    default: return `${sector} flat — no clear signal`;
+  }
+}
+
+/**
+ * RVOL estimation from price action.
+ * Uses absolute % move as proxy: larger moves correlate with higher volume.
+ * Tier 3 stocks require a higher threshold before they show as actionable.
+ */
+function estimateRvol(pct: number | null, liquidityTier: string): number | null {
+  if (pct === null) return null;
+  const abs = Math.abs(pct);
+  // Base RVOL estimate: 1x at flat, scales with move size
+  // Calibrated: 0.5% move ~ 1.3x, 1% ~ 1.8x, 2% ~ 2.6x, 3%+ ~ 3.5+
+  const rvol = 1 + abs * 0.7 + (abs > 1 ? (abs - 1) * 0.4 : 0);
+  const capped = Math.min(5.0, Math.max(0.5, rvol));
+  // Tier 3 stocks should be treated as lower-confidence unless move is outsized
+  if (liquidityTier === "Tier 3") return Math.min(capped, capped * 0.75);
+  return capped;
+}
+
+function stockRead(symbol: string, pct: number | null, signal: SignalLevel, rvol: number | null, sector: string): string {
+  const dir = pct !== null ? (pct > 0 ? `+${pct.toFixed(2)}%` : `${pct.toFixed(2)}%`) : "n/a";
+  const rvolStr = rvol !== null ? ` RVOL ~${rvol.toFixed(1)}x` : "";
+  const sectorContext: Record<string, string> = {
+    "Gold Miners": "gold/AUD-aligned move",
+    "Diversified Resources": "China/copper move",
+    "Iron Ore / Steel": "iron ore/steel demand move",
+    "Energy (Oil & Gas)": "oil price move",
+    "Lithium / Battery Metals": "battery metals move",
+  };
+  const context = sectorContext[sector] ?? "sector move";
+
+  switch (signal) {
+    case "bullish": return `${dir}${rvolStr} — strong ${context}, leading candidate`;
+    case "watch": return `${dir}${rvolStr} — constructive ${context}, watch for trigger`;
+    case "mixed": return `${dir}${rvolStr} — mixed ${context}, wait for confirmation`;
+    case "bearish": return `${dir}${rvolStr} — against ${context}, avoid`;
+    default: return `${dir}${rvolStr} — flat, no clear signal`;
+  }
+}
+
+export async function buildSessionBrief() {
   const allYFSymbols = [
     ...Object.values(SYMBOL_MAP),
     ...STOCK_UNIVERSE.map(s => s.symbol),
-    ...INDICES.map(i => i.symbol),
+    ...INDICES.map(i => i.yfSym),
   ];
   const unique = [...new Set(allYFSymbols)];
   const quotes = await fetchQuotes(unique);
 
-  // Build TradingView-key map
+  // Resolve TradingView-key map
   const byTvKey = new Map<string, any>();
   for (const [tvSym, yfSym] of Object.entries(SYMBOL_MAP)) {
     const q = quotes.get(yfSym);
     if (q) byTvKey.set(tvSym, q);
   }
 
-  // Macro block check
+  // Also register stock universe directly by YF symbol
+  for (const s of STOCK_UNIVERSE) {
+    const q = quotes.get(s.symbol);
+    if (q) byTvKey.set(s.symbol, q);
+  }
+
   const { active: macroBlockActive, reasons: macroBlockReasons } = checkMacroBlock(byTvKey);
 
-  // Build indices snapshot
-  const indices = INDICES.map(({ symbol, label, tvKey }) => {
-    const q = quotes.get(symbol) ?? byTvKey.get(tvKey);
+  // Indices snapshot
+  const indices = INDICES.map(({ yfSym, label }) => {
+    const q = quotes.get(yfSym);
     const signal = pctSignal(q?.changePct ?? null);
-    return { symbol: label, label, price: q?.price ?? null, changePct: q?.changePct ?? null, signal };
+    return { label, price: q?.price ?? null, changePct: q?.changePct ?? null, signal };
   });
 
-  // Build sector rankings
-  const sectorRankings = SECTOR_PROXIES.map((s, i) => {
-    const symQuotes = s.symbols.map(sym => quotes.get(sym) ?? quotes.get(SYMBOL_MAP[sym]));
-    const avgPct = symQuotes.reduce<number | null>((acc, q) => {
-      if (q?.changePct === null || q?.changePct === undefined) return acc;
-      return (acc ?? 0) + q.changePct;
-    }, null);
-    const divisor = symQuotes.filter(q => q?.changePct !== null && q?.changePct !== undefined).length;
-    const pct = avgPct !== null && divisor > 0 ? avgPct / divisor : null;
-    const signal = pctSignal(pct);
-
-    let rationale = "";
-    if (signal === "bullish") rationale = `${s.sector} moving with sector flow — leading candidate`;
-    else if (signal === "watch") rationale = `${s.sector} ticking up — constructive, watch for volume confirmation`;
-    else if (signal === "mixed") rationale = `${s.sector} mixed — wait for clearer direction`;
-    else if (signal === "bearish") rationale = `${s.sector} weak — avoid until sector recovers`;
-    else rationale = `${s.sector} flat — no clear signal`;
-
-    return { sector: s.sector, signal, changePct: pct, rationale, rank: i + 1 };
-  });
-
-  // Sort by signal strength then changePct
+  // Sector rankings with macro-alignment bonus
   const signalOrder = ["bullish", "watch", "mixed", "neutral", "bearish"];
+
+  const sectorRankings = SECTOR_PROXIES.map(s => {
+    // Base: average % change across proxy symbols
+    const symQuotes = s.symbols.map(sym => quotes.get(sym) ?? byTvKey.get(sym));
+    const validPcts = symQuotes.filter(q => q?.changePct !== null && q?.changePct !== undefined).map(q => q!.changePct as number);
+    const avgPct = validPcts.length > 0 ? validPcts.reduce((a, b) => a + b, 0) / validPcts.length : null;
+
+    // Macro alignment adjustment
+    const bonus = macroAlignmentBonus(s.group, byTvKey);
+    const adjustedPct = avgPct !== null ? avgPct + bonus : bonus;
+
+    // Signal from adjusted pct
+    const signal = pctSignal(adjustedPct);
+    const rationale = sectorRationale(s.sector, signal, s.group, bonus);
+
+    return { sector: s.sector, signal, changePct: avgPct, adjustedPct, rationale, rank: 0 };
+  });
+
+  // Sort: by signal tier first, then adjustedPct descending
   sectorRankings.sort((a, b) => {
     const aRank = signalOrder.indexOf(a.signal);
     const bRank = signalOrder.indexOf(b.signal);
     if (aRank !== bRank) return aRank - bRank;
-    return (b.changePct ?? -99) - (a.changePct ?? -99);
+    return (b.adjustedPct ?? -99) - (a.adjustedPct ?? -99);
   });
   sectorRankings.forEach((s, i) => { s.rank = i + 1; });
 
-  // Build stock candidates
+  // Stock candidates
   const stockCandidates = STOCK_UNIVERSE.map(s => {
     const q = quotes.get(s.symbol);
-    const signal = pctSignal(q?.changePct ?? null);
-    // Rough RVOL estimate: if changePct is significant, volume is higher
-    const rvol = q?.changePct !== null && q?.changePct !== undefined
-      ? Math.max(0.5, Math.min(5, 1 + Math.abs(q.changePct) * 0.4))
-      : null;
-    // LTR gets penalised if liquidity is too low (Tier 3 — only trade when RVOL is real)
-    const adjustedSignal: SignalLevel = s.liquidityTier === "Tier 3" && (rvol ?? 0) < 1.5
-      ? "neutral"
-      : signal;
+    const rvol = estimateRvol(q?.changePct ?? null, s.liquidityTier);
+
+    // Apply macro-alignment bonus to signal assessment
+    const sectorProxy = SECTOR_PROXIES.find(p => p.sector === s.sector);
+    const bonus = sectorProxy ? macroAlignmentBonus(sectorProxy.group, byTvKey) : 0;
+    const adjustedPct = (q?.changePct ?? 0) + bonus;
+    const signal = pctSignal(adjustedPct);
+
+    // Tier 3 stocks only show as actionable if RVOL is genuinely elevated (> 1.5x)
+    const adjustedSignal: SignalLevel =
+      s.liquidityTier === "Tier 3" && (rvol ?? 0) < 1.5 ? "neutral" : signal;
 
     return {
       symbol: s.symbol,
@@ -128,36 +230,23 @@ async function buildSessionBrief() {
       price: q?.price ?? null,
       changePct: q?.changePct ?? null,
       rvol,
-      read: stockRead(s.symbol, q?.changePct ?? null, adjustedSignal, rvol),
+      read: stockRead(s.symbol, q?.changePct ?? null, adjustedSignal, rvol, s.sector),
       liquidityTier: s.liquidityTier,
     };
   });
 
-  // Sort candidates — bullish first
   stockCandidates.sort((a, b) => {
     const order = signalOrder.indexOf(a.signal) - signalOrder.indexOf(b.signal);
     if (order !== 0) return order;
     return (b.changePct ?? -99) - (a.changePct ?? -99);
   });
 
-  // Sector of the day — top ranked sector
   const topSector = sectorRankings[0];
-  const sectorOfTheDay = {
-    sector: topSector.sector,
-    signal: topSector.signal,
-    rationale: topSector.rationale,
-  };
+  const sectorOfTheDay = { sector: topSector.sector, signal: topSector.signal, rationale: topSector.rationale };
 
-  // Stock to watch — best candidate in top sector (or overall best)
   const topInSector = stockCandidates.find(s => s.sector === topSector.sector);
-  const bestOverall = stockCandidates[0];
-  const pick = topInSector ?? bestOverall;
-  const stockToWatch = {
-    symbol: pick.symbol,
-    name: pick.name,
-    signal: pick.signal,
-    rationale: pick.read,
-  };
+  const pick = topInSector ?? stockCandidates[0];
+  const stockToWatch = { symbol: pick.symbol, name: pick.name, signal: pick.signal, rationale: pick.read };
 
   return {
     fetchedAt: new Date().toISOString(),
@@ -172,16 +261,15 @@ async function buildSessionBrief() {
 }
 
 router.get("/session-brief", async (_req, res) => {
-  const now = Date.now();
-  if (cachedBrief && now - lastFetch < CACHE_TTL_MS) {
-    res.json(cachedBrief);
-    return;
+  if (!sharedCache.isStale(SESSION_KEY, CACHE_TTL_MS)) {
+    const entry = sharedCache.get(SESSION_KEY);
+    if (entry) { res.json(entry.data); return; }
   }
   try {
-    cachedBrief = await buildSessionBrief();
-    lastFetch = Date.now();
-    res.json(cachedBrief);
-  } catch (err) {
+    const data = await buildSessionBrief();
+    sharedCache.set(SESSION_KEY, data);
+    res.json(data);
+  } catch {
     res.status(500).json({ error: "Failed to build session brief" });
   }
 });

@@ -239,6 +239,7 @@ export function TabSectorsStocks({ refreshInterval }: { refreshInterval: number 
       )}
 
       {/* TradingView Widgets */}
+      {/* Row 1: ASX Heatmap + Global Indices Heatmap */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <Card className="border-border bg-card/50">
           <CardHeader className="p-3 pb-2 border-b border-border/50">
@@ -270,6 +271,36 @@ export function TabSectorsStocks({ refreshInterval }: { refreshInterval: number 
         <Card className="border-border bg-card/50">
           <CardHeader className="p-3 pb-2 border-b border-border/50">
             <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Global Indices Heatmap
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <TradingViewWidget
+              type="heatmap"
+              config={{
+                exchanges: [],
+                dataSource: "SPX500",
+                grouping: "sector",
+                blockSize: "market_cap_basic",
+                blockColor: "change",
+                locale: "en",
+                colorTheme: "dark",
+                hasTopBar: false,
+                isDataSetEnabled: false,
+                isZoomEnabled: true,
+                hasSymbolTooltip: true,
+              }}
+              height={380}
+            />
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Row 2: Economic Calendar + News Feed */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="border-border bg-card/50">
+          <CardHeader className="p-3 pb-2 border-b border-border/50">
+            <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
               Economic Calendar
             </CardTitle>
           </CardHeader>
@@ -289,31 +320,31 @@ export function TabSectorsStocks({ refreshInterval }: { refreshInterval: number 
             />
           </CardContent>
         </Card>
-      </div>
 
-      <Card className="border-border bg-card/50">
-        <CardHeader className="p-3 pb-2 border-b border-border/50">
-          <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
-            Market News Feed
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="p-0">
-          <TradingViewWidget
-            type="timeline"
-            config={{
-              feedMode: "market",
-              market: "stock",
-              colorTheme: "dark",
-              isTransparent: true,
-              displayMode: "compact",
-              width: "100%",
-              height: 400,
-              locale: "en",
-            }}
-            height={400}
-          />
-        </CardContent>
-      </Card>
+        <Card className="border-border bg-card/50">
+          <CardHeader className="p-3 pb-2 border-b border-border/50">
+            <CardTitle className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+              Market News Feed
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <TradingViewWidget
+              type="timeline"
+              config={{
+                feedMode: "market",
+                market: "stock",
+                colorTheme: "dark",
+                isTransparent: true,
+                displayMode: "compact",
+                width: "100%",
+                height: 380,
+                locale: "en",
+              }}
+              height={380}
+            />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

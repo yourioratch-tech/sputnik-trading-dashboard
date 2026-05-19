@@ -1,31 +1,27 @@
 import { Router } from "express";
 import RSSParser from "rss-parser";
+import { sharedCache } from "../lib/cache.js";
 
 const router = Router();
 const parser = new RSSParser({ timeout: 8000 });
 
-let cachedNews: any = null;
-let lastFetch = 0;
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes
+const NEWS_KEY = "news";
+const CACHE_TTL_MS = 10 * 60 * 1000;
 
-// Free RSS sources covering the required themes
 const RSS_FEEDS = [
-  // Gold / metals
-  { url: "https://feeds.content.dowjones.io/public/rss/mw-realtimeheadlines", label: "MarketWatch" },
   { url: "https://www.kitco.com/rss/kitconews.xml", label: "Kitco" },
-  // Broad financial
+  { url: "https://feeds.content.dowjones.io/public/rss/mw-realtimeheadlines", label: "MarketWatch" },
   { url: "https://feeds.content.dowjones.io/public/rss/mw-topstories", label: "MarketWatch Top" },
-  // Reuters (fallback URL)
   { url: "https://feeds.reuters.com/reuters/businessNews", label: "Reuters Business" },
 ];
 
 const THEME_KEYWORDS: Record<string, string[]> = {
-  "USD / Rates": ["federal reserve", "fed", "dollar", "dxy", "yield", "inflation", "rate", "treasury", "fomc", "interest rate"],
-  "Asia": ["china", "yuan", "renminbi", "cnh", "asia", "japan", "nikkei", "hang seng", "boj", "pboc", "yen"],
-  "Europe": ["europe", "ecb", "dax", "stoxx", "ftse", "draghi", "lagarde", "euro zone", "eurozone"],
-  "Gold / EVN": ["gold", "xau", "silver", "gdx", "miner", "evn", "nst", "bullion", "precious metal"],
-  "Oil / Supply Chains": ["oil", "crude", "wti", "brent", "opec", "supply chain", "iran", "middle east", "shipping"],
-  "Australia": ["australia", "asx", "asx200", "rba", "bhp", "rio tinto", "fortescue", "fmg", "aussie"],
+  "USD / Rates": ["federal reserve", "fed", "dollar", "dxy", "yield", "inflation", "rate", "treasury", "fomc", "interest rate", "powell", "bonds"],
+  "Asia": ["china", "yuan", "renminbi", "cnh", "asia", "japan", "nikkei", "hang seng", "boj", "pboc", "yen", "beijing", "shanghai", "hong kong"],
+  "Europe": ["europe", "ecb", "dax", "stoxx", "ftse", "lagarde", "euro zone", "eurozone", "uk", "germany", "france"],
+  "Gold / EVN": ["gold", "xau", "silver", "gdx", "miner", "evn", "nst", "bullion", "precious metal", "gold price", "gold miner"],
+  "Oil / Supply Chains": ["oil", "crude", "wti", "brent", "opec", "supply chain", "iran", "middle east", "shipping", "energy"],
+  "Australia": ["australia", "asx", "asx200", "rba", "bhp", "rio tinto", "fortescue", "fmg", "aussie", "aud", "reserve bank"],
 };
 
 type SignalLevel = "bullish" | "mixed" | "bearish" | "watch" | "neutral";
@@ -40,34 +36,68 @@ function classifyHeadline(text: string): { theme: string; signal: SignalLevel } 
     if (matches > maxMatches) { maxMatches = matches; theme = t; }
   }
 
-  // Simple sentiment
-  const bullishWords = ["rally", "surge", "rise", "gain", "record", "high", "strong", "boost", "jump", "bull"];
-  const bearishWords = ["fall", "drop", "plunge", "sink", "weak", "slump", "crash", "decline", "loss", "bear"];
+  const bullishWords = ["rally", "surge", "rise", "gain", "record", "high", "strong", "boost", "jump", "bull", "up", "higher", "advance", "climb"];
+  const bearishWords = ["fall", "drop", "plunge", "sink", "weak", "slump", "crash", "decline", "loss", "bear", "down", "lower", "retreat", "tumble"];
   const bullishScore = bullishWords.filter(w => lower.includes(w)).length;
   const bearishScore = bearishWords.filter(w => lower.includes(w)).length;
 
   let signal: SignalLevel = "neutral";
-  if (bullishScore > bearishScore) signal = "watch";
-  else if (bearishScore > bullishScore) signal = "mixed";
+  if (bullishScore > bearishScore + 1) signal = "watch";
+  else if (bearishScore > bullishScore + 1) signal = "mixed";
+  else if (bullishScore > 0 && bullishScore === bearishScore) signal = "neutral";
 
   return { theme, signal };
 }
 
 function goldEvnMeaning(theme: string, signal: SignalLevel): string {
-  const map: Record<string, string> = {
-    "USD / Rates": signal === "mixed" ? "Dollar/yield pressure remains — watch gold support levels"
-      : "Dollar/yield easing — positive for gold and gold miners",
-    "Asia": "China/Asia tone affects AUD, copper, and ASX resources",
-    "Europe": "European risk handoff affects global risk appetite",
-    "Gold / EVN": signal === "watch" ? "Direct gold/miner catalyst — monitor EVN tape response"
-      : "Gold/miner news active — check EVN confirmation",
-    "Oil / Supply Chains": "Supply chain and oil moves affect resources sector and risk tone",
-    "Australia": "ASX fundamentals relevant — needs live market confirmation",
+  const map: Record<string, Record<SignalLevel, string>> = {
+    "USD / Rates": {
+      bullish: "Dollar easing — constructive for gold and gold miners",
+      watch: "Dollar mildly lower — mild support for gold",
+      mixed: "Dollar mixed — neutral for gold, watch for direction",
+      neutral: "Dollar/yields stable — no strong directional bias",
+      bearish: "Dollar/yield pressure — watch gold support levels",
+    },
+    "Asia": {
+      bullish: "Risk-on Asia tone — supportive for AUD and copper, constructive for ASX resources",
+      watch: "Asia recovering — mild positive for AUD and metals",
+      mixed: "Mixed Asia session — limited directional cue for EVN",
+      neutral: "Flat Asia session — no strong cue for AUD/metals",
+      bearish: "Asia weak — risk-off tone dampens resources and AUD; watch EVN for sector follow-through",
+    },
+    "Europe": {
+      bullish: "European risk handoff positive — sets constructive open for ASX",
+      watch: "Europe ticking up — modest positive risk handoff",
+      mixed: "European session mixed — limited directional impact",
+      neutral: "Europe flat — no clear handoff cue",
+      bearish: "European weakness — negative risk handoff, watch ASX open for confirmation",
+    },
+    "Gold / EVN": {
+      bullish: "Direct gold/miner catalyst — monitor EVN tape for confirmation of sector move",
+      watch: "Gold ticking up — watch EVN for follow-through above entry",
+      mixed: "Gold/miner news active but mixed — wait for clear direction before acting",
+      neutral: "Gold news present — no strong directional catalyst yet",
+      bearish: "Gold/miner negative catalyst — EVN thesis under pressure, protect stops",
+    },
+    "Oil / Supply Chains": {
+      bullish: "Oil rising — resources risk appetite improving, mild positive for ASX energy/resources",
+      watch: "Oil constructive — supportive for ASX resources tone",
+      mixed: "Oil mixed — limited sector impact",
+      neutral: "Oil stable — no directional resource sector cue",
+      bearish: "Oil weak — dampens resources appetite, limited direct EVN impact",
+    },
+    "Australia": {
+      bullish: "ASX/AUD fundamentals positive — supportive context for EVN and gold miners",
+      watch: "ASX/AUD constructive — needs live market confirmation",
+      mixed: "ASX/AUD mixed — watch for sector confirmation",
+      neutral: "ASX news present — no strong directional catalyst",
+      bearish: "ASX/AUD negative — sector headwind, monitor EVN for independent strength",
+    },
   };
-  return map[theme] ?? "Monitor impact on gold and ASX resources";
+  return map[theme]?.[signal] ?? "Monitor impact on gold and ASX resources";
 }
 
-async function fetchNewsData() {
+export async function buildNewsData() {
   const allItems: { title: string; link: string; pubDate: string; theme: string; signal: SignalLevel }[] = [];
 
   for (const feed of RSS_FEEDS) {
@@ -76,41 +106,29 @@ async function fetchNewsData() {
       if (!parsed?.items) continue;
       for (const item of parsed.items.slice(0, 15)) {
         const title = item.title ?? "";
+        if (!title) continue;
         const { theme, signal } = classifyHeadline(title);
-        allItems.push({
-          title,
-          link: item.link ?? "",
-          pubDate: item.pubDate ?? item.isoDate ?? "",
-          theme,
-          signal,
-        });
+        allItems.push({ title, link: item.link ?? "", pubDate: item.pubDate ?? item.isoDate ?? "", theme, signal });
       }
-    } catch {
-      // silent — try next feed
-    }
+    } catch { /* silent */ }
   }
 
-  // Group by theme
   const themeOrder = ["USD / Rates", "Asia", "Europe", "Gold / EVN", "Oil / Supply Chains", "Australia"];
   const grouped = new Map<string, typeof allItems>();
   for (const t of themeOrder) grouped.set(t, []);
-
   for (const item of allItems) {
     if (grouped.has(item.theme)) grouped.get(item.theme)!.push(item);
   }
 
-  // Build sections
   const sections = themeOrder.map(theme => {
     const items = grouped.get(theme) ?? [];
     const headlines = items.slice(0, 4).map(i => i.title);
-
-    // Dominant signal in theme
     const signals = items.map(i => i.signal);
-    const bearCount = signals.filter(s => s === "mixed").length;
-    const bullCount = signals.filter(s => s === "watch").length;
+    const bearCount = signals.filter(s => s === "mixed" || s === "bearish").length;
+    const bullCount = signals.filter(s => s === "watch" || s === "bullish").length;
     let signal: SignalLevel = "neutral";
-    if (bullCount > bearCount) signal = "watch";
-    else if (bearCount > bullCount) signal = "mixed";
+    if (bullCount > bearCount && bullCount > 0) signal = "watch";
+    else if (bearCount > bullCount && bearCount > 0) signal = "mixed";
 
     return {
       area: theme,
@@ -122,13 +140,11 @@ async function fetchNewsData() {
     };
   });
 
-  // News tape — latest 10 across all themes
   const tape = allItems
-    .sort((a, b) => new Date(b.pubDate).getTime() - new Date(a.pubDate).getTime())
+    .sort((a, b) => new Date(b.pubDate || 0).getTime() - new Date(a.pubDate || 0).getTime())
     .slice(0, 10)
     .map(i => i.title);
 
-  // Bottom line
   const goldSection = sections.find(s => s.area === "Gold / EVN");
   const ratesSection = sections.find(s => s.area === "USD / Rates");
   const bottomLine = goldSection?.headlines[0]
@@ -144,16 +160,15 @@ async function fetchNewsData() {
 }
 
 router.get("/news", async (_req, res) => {
-  const now = Date.now();
-  if (cachedNews && now - lastFetch < CACHE_TTL_MS) {
-    res.json(cachedNews);
-    return;
+  if (!sharedCache.isStale(NEWS_KEY, CACHE_TTL_MS)) {
+    const entry = sharedCache.get(NEWS_KEY);
+    if (entry) { res.json(entry.data); return; }
   }
   try {
-    cachedNews = await fetchNewsData();
-    lastFetch = Date.now();
-    res.json(cachedNews);
-  } catch (err) {
+    const data = await buildNewsData();
+    sharedCache.set(NEWS_KEY, data);
+    res.json(data);
+  } catch {
     res.status(500).json({ error: "Failed to fetch news" });
   }
 });
