@@ -99,8 +99,8 @@ function EvnIntradayChart({
           tick={{ fill: "hsl(215,12%,52%)", fontSize: 9 }}
           tickLine={false}
           axisLine={false}
-          width={38}
-          tickFormatter={(v) => `$${v.toFixed(2)}`}
+          width={44}
+          tickFormatter={(v) => `A$${v.toFixed(2)}`}
         />
         <Tooltip
           contentStyle={{
@@ -112,7 +112,7 @@ function EvnIntradayChart({
             color: "hsl(215,20%,85%)",
           }}
           labelFormatter={(t) => fmtTime(t as number) + " AEST"}
-          formatter={(v: number) => [`$${v.toFixed(3)}`, "EVN.AX"]}
+          formatter={(v: number) => [`A$${v.toFixed(3)}`, "EVN.AX"]}
           cursor={{ stroke: "hsl(215,12%,40%)", strokeWidth: 1 }}
         />
         <ReferenceLine

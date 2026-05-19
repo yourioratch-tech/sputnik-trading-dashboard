@@ -20,6 +20,12 @@ export interface QuoteResult {
   avgVolume: number | null;
   /** Volume relative to 5-session average (null if not available) */
   rvol: number | null;
+  /**
+   * 1-minute intraday candles for this symbol, extracted from the same
+   * intraday fetch used for price/volume — no extra network call required.
+   * Consumers should filter to the symbol they need (e.g. EVN.AX).
+   */
+  candles: IntradayPoint[];
 }
 
 const YF_BASE = "https://query1.finance.yahoo.com";
@@ -46,12 +52,13 @@ async function fetchOne(symbol: string): Promise<QuoteResult> {
     fetch(dailyUrl,    { headers: HEADERS, signal: AbortSignal.timeout(8000) }),
   ]);
 
-  // --- Intraday (price + change) ---
+  // --- Intraday (price + change + candles) ---
   let price: number | null = null;
   let change: number | null = null;
   let changePct: number | null = null;
   let previousClose: number | null = null;
   let todayVolume: number | null = null;
+  const candles: IntradayPoint[] = [];
 
   if (intradayRes.status === "fulfilled" && intradayRes.value.ok) {
     try {
@@ -70,6 +77,18 @@ async function fetchOne(symbol: string): Promise<QuoteResult> {
         const volumes: (number | null)[] = result?.indicators?.quote?.[0]?.volume ?? [];
         const validVols = volumes.filter((v): v is number => v !== null && v > 0);
         todayVolume = validVols.length > 0 ? validVols.reduce((a, b) => a + b, 0) : null;
+
+        // Extract 1-minute candle data from the same payload — no extra fetch needed.
+        // Stored on QuoteResult.candles so buildMarketSnapshot can use it for EVN.AX
+        // without a duplicate Yahoo Finance round-trip.
+        const timestamps: number[] = result?.timestamp ?? [];
+        const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
+        for (let i = 0; i < timestamps.length; i++) {
+          const c = closes[i];
+          if (typeof c === "number" && isFinite(c)) {
+            candles.push({ time: timestamps[i], close: Math.round(c * 1000) / 1000 });
+          }
+        }
       }
     } catch { /* ignore */ }
   }
@@ -106,7 +125,7 @@ async function fetchOne(symbol: string): Promise<QuoteResult> {
     } catch { /* ignore */ }
   }
 
-  return { symbol, price, change, changePct, previousClose, volume: todayVolume, avgVolume, rvol };
+  return { symbol, price, change, changePct, previousClose, volume: todayVolume, avgVolume, rvol, candles };
 }
 
 /** One 1-minute bar of price data for a symbol. */
@@ -157,7 +176,7 @@ export async function fetchQuotes(symbols: string[]): Promise<Map<string, QuoteR
     if (r.status === "fulfilled") {
       map.set(sym, r.value);
     } else {
-      map.set(sym, { symbol: sym, price: null, change: null, changePct: null, previousClose: null, volume: null, avgVolume: null, rvol: null });
+      map.set(sym, { symbol: sym, price: null, change: null, changePct: null, previousClose: null, volume: null, avgVolume: null, rvol: null, candles: [] });
     }
   });
   return map;
