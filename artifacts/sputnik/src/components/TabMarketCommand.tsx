@@ -347,7 +347,9 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
           data.marketHealth.map((section, idx) => (
             <Card key={idx} className="border-border bg-card/50">
               <CardHeader className="p-3 pb-2 border-b border-border/50">
-                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">{section.title}</CardTitle>
+                <CardTitle className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                  {section.title.replace(/\bEVN\b/, tickerLabel)}
+                </CardTitle>
               </CardHeader>
               <CardContent className="p-0">
                 <div className="divide-y divide-border/50">
@@ -379,25 +381,36 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
             </div>
           ) : data ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
-              {data.quotes.map((quote, idx) => (
-                <div
-                  key={idx}
-                  className={`p-2 border rounded hover:bg-muted/30 transition-colors ${
-                    quote.symbol === selectedTicker || quote.symbol === selectedTicker.replace(".AX", "")
-                      ? "border-primary/50 bg-primary/5"
-                      : "border-border/50 bg-background/50"
-                  }`}
-                >
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-[10px] font-bold text-muted-foreground tracking-wider">{quote.symbol}</span>
-                    <div className={`w-1.5 h-1.5 rounded-full ${getSignalColor(quote.signal)}`} />
+              {data.quotes.map((quote, idx) => {
+                const isSelected = quote.symbol === selectedTicker || quote.symbol === selectedTicker.replace(".AX", "");
+                return (
+                  <div
+                    key={idx}
+                    className={`relative overflow-hidden p-2 border rounded transition-colors ${
+                      isSelected
+                        ? "border-primary bg-primary/10 shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.15)]"
+                        : "border-border/50 bg-background/50 hover:bg-muted/30"
+                    }`}
+                  >
+                    {/* Accent bar across top of selected cell */}
+                    {isSelected && (
+                      <div className="absolute inset-x-0 top-0 h-[2px] bg-primary rounded-t" />
+                    )}
+                    <div className="flex justify-between items-center mb-1">
+                      <span className={`text-[10px] font-bold tracking-wider ${isSelected ? "text-primary" : "text-muted-foreground"}`}>
+                        {quote.symbol}
+                      </span>
+                      <div className={`w-1.5 h-1.5 rounded-full ${getSignalColor(quote.signal)}`} />
+                    </div>
+                    <div className={`font-mono text-sm ${isSelected ? "font-bold text-foreground" : ""}`}>
+                      {quote.price ? quote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "—"}
+                    </div>
+                    <div className={`text-[10px] font-mono mt-0.5 ${quote.changePct && quote.changePct >= 0 ? "text-[hsl(152,80%,46%)]" : quote.changePct && quote.changePct < 0 ? "text-[hsl(0,72%,54%)]" : "text-muted-foreground"}`}>
+                      {quote.changePct ? `${quote.changePct > 0 ? "+" : ""}${quote.changePct.toFixed(2)}%` : "—"}
+                    </div>
                   </div>
-                  <div className="font-mono text-sm">{quote.price ? quote.price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 }) : "—"}</div>
-                  <div className={`text-[10px] font-mono mt-0.5 ${quote.changePct && quote.changePct >= 0 ? "text-[hsl(152,80%,46%)]" : quote.changePct && quote.changePct < 0 ? "text-[hsl(0,72%,54%)]" : "text-muted-foreground"}`}>
-                    {quote.changePct ? `${quote.changePct > 0 ? "+" : ""}${quote.changePct.toFixed(2)}%` : "—"}
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : null}
         </CardContent>
