@@ -206,6 +206,19 @@ components:
         - title
         - rows
 
+    IntradayPoint:
+      type: object
+      properties:
+        time:
+          type: number
+          description: Unix epoch seconds
+        close:
+          type: number
+          description: Close price for this 1-minute bar
+      required:
+        - time
+        - close
+
     MarketSnapshot:
       type: object
       properties:
@@ -221,11 +234,17 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SymbolQuote"
+        intradayChart:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntradayPoint"
+          description: 1-minute intraday bars for EVN.AX (today's session)
       required:
         - fetchedAt
         - evn
         - marketHealth
         - quotes
+        - intradayChart
 
     NewsItem:
       type: object

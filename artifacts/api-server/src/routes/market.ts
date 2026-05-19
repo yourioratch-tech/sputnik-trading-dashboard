@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { fetchQuotes, SYMBOL_MAP } from "../lib/marketFetch.js";
+import { fetchQuotes, fetchIntradayCandles, SYMBOL_MAP } from "../lib/marketFetch.js";
 import { computeThesisScore, dxySignal, pctSignal, yieldSignal, symbolRead } from "../lib/scoring.js";
 import { sharedCache } from "../lib/cache.js";
 import { buildNewsData } from "./news.js";
@@ -125,7 +125,12 @@ const QUOTE_MAP_KEY = "quote-map";
 export async function buildMarketSnapshot() {
   const allYFSymbols = Object.values(SYMBOL_MAP);
   const unique = [...new Set(allYFSymbols)];
-  const quotes = await fetchQuotes(unique);
+
+  // Fetch quote map and EVN intraday candles in parallel
+  const [quotes, intradayChart] = await Promise.all([
+    fetchQuotes(unique),
+    fetchIntradayCandles("EVN.AX"),
+  ]);
 
   const byTvKey = new Map<string, any>();
   for (const [tvSym, yfSym] of Object.entries(SYMBOL_MAP)) {
@@ -181,6 +186,7 @@ export async function buildMarketSnapshot() {
     },
     marketHealth: buildMarketHealth(byTvKey),
     quotes: quotesArr,
+    intradayChart,
   };
 }
 

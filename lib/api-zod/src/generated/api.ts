@@ -48,7 +48,11 @@ export const GetMarketDataResponse = zod.object({
   "changePct": zod.number().nullable(),
   "signal": zod.enum(['bullish', 'mixed', 'bearish', 'watch', 'neutral']),
   "read": zod.string()
-}))
+})),
+  "intradayChart": zod.array(zod.object({
+  "time": zod.number().describe('Unix epoch seconds'),
+  "close": zod.number().describe('Close price for this 1-minute bar')
+})).describe('1-minute intraday bars for EVN.AX (today\'s session)')
 })
 
 

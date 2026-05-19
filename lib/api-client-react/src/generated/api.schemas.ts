@@ -66,11 +66,20 @@ export interface MarketHealthSection {
   rows: MarketHealthRow[];
 }
 
+export interface IntradayPoint {
+  /** Unix epoch seconds */
+  time: number;
+  /** Close price for this 1-minute bar */
+  close: number;
+}
+
 export interface MarketSnapshot {
   fetchedAt: string;
   evn: EvnTradeBlock;
   marketHealth: MarketHealthSection[];
   quotes: SymbolQuote[];
+  /** 1-minute intraday bars for EVN.AX (today's session) */
+  intradayChart: IntradayPoint[];
 }
 
 export interface NewsItem {

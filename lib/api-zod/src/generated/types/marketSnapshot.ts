@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { EvnTradeBlock } from './evnTradeBlock';
+import type { IntradayPoint } from './intradayPoint';
 import type { MarketHealthSection } from './marketHealthSection';
 import type { SymbolQuote } from './symbolQuote';
 
@@ -14,4 +15,6 @@ export interface MarketSnapshot {
   evn: EvnTradeBlock;
   marketHealth: MarketHealthSection[];
   quotes: SymbolQuote[];
+  /** 1-minute intraday bars for EVN.AX (today's session) */
+  intradayChart: IntradayPoint[];
 }

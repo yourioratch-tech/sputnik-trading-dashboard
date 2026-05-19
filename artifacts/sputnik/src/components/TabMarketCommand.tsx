@@ -8,6 +8,16 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
+import {
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  Tooltip,
+  ReferenceLine,
+  ResponsiveContainer,
+  CartesianGrid,
+} from "recharts";
 
 const SUPPORTED_TICKERS = ["EVN.AX", "NST.AX", "BHP.AX", "RIO.AX", "FMG.AX", "WDS.AX", "LTR.AX"];
 const STORAGE_KEY = "sputnik_selected_ticker";
@@ -20,6 +30,116 @@ function getInitialTicker(): string {
     if (stored && SUPPORTED_TICKERS.includes(stored)) return stored;
   } catch { /* ignore */ }
   return "EVN.AX";
+}
+
+/** Format Unix epoch seconds as HH:MM in AEST (UTC+10) */
+function fmtTime(epochSec: number): string {
+  const d = new Date(epochSec * 1000);
+  const h = (d.getUTCHours() + 10) % 24;
+  const m = d.getUTCMinutes();
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+function EvnIntradayChart({
+  data,
+  entryPrice,
+  currentPrice,
+}: {
+  data: { time: number; close: number }[];
+  entryPrice: number;
+  currentPrice: number | null;
+}) {
+  if (!data || data.length < 2) {
+    return (
+      <div className="flex items-center justify-center h-[110px] text-[11px] text-muted-foreground">
+        Intraday data unavailable — market may be closed
+      </div>
+    );
+  }
+
+  const closes = data.map((d) => d.close);
+  const minClose = Math.min(...closes);
+  const maxClose = Math.max(...closes);
+  const pad = Math.max((maxClose - minClose) * 0.15, 0.02);
+  const yMin = Math.max(0, +(minClose - pad).toFixed(3));
+  const yMax = +(maxClose + pad).toFixed(3);
+
+  const aboveEntry = currentPrice !== null && currentPrice >= entryPrice;
+  const areaColor = aboveEntry ? "hsl(152,80%,46%)" : "hsl(0,72%,54%)";
+
+  // Thin out to at most 120 points so the chart doesn't choke
+  const step = Math.max(1, Math.floor(data.length / 120));
+  const thinned = data.filter((_, i) => i % step === 0 || i === data.length - 1);
+
+  return (
+    <ResponsiveContainer width="100%" height={110}>
+      <AreaChart data={thinned} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
+        <defs>
+          <linearGradient id="evnGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="10%" stopColor={areaColor} stopOpacity={0.25} />
+            <stop offset="95%" stopColor={areaColor} stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <CartesianGrid
+          strokeDasharray="3 3"
+          stroke="hsl(215,12%,20%)"
+          vertical={false}
+        />
+        <XAxis
+          dataKey="time"
+          tickFormatter={fmtTime}
+          tick={{ fill: "hsl(215,12%,52%)", fontSize: 9 }}
+          tickLine={false}
+          axisLine={false}
+          interval="preserveStartEnd"
+          minTickGap={40}
+        />
+        <YAxis
+          domain={[yMin, yMax]}
+          tick={{ fill: "hsl(215,12%,52%)", fontSize: 9 }}
+          tickLine={false}
+          axisLine={false}
+          width={38}
+          tickFormatter={(v) => `$${v.toFixed(2)}`}
+        />
+        <Tooltip
+          contentStyle={{
+            background: "hsl(222,47%,8%)",
+            border: "1px solid hsl(215,20%,25%)",
+            borderRadius: 4,
+            fontSize: 10,
+            padding: "4px 8px",
+            color: "hsl(215,20%,85%)",
+          }}
+          labelFormatter={(t) => fmtTime(t as number) + " AEST"}
+          formatter={(v: number) => [`$${v.toFixed(3)}`, "EVN.AX"]}
+          cursor={{ stroke: "hsl(215,12%,40%)", strokeWidth: 1 }}
+        />
+        <ReferenceLine
+          y={entryPrice}
+          stroke="hsl(38,95%,56%)"
+          strokeDasharray="4 3"
+          strokeWidth={1.2}
+          label={{
+            value: `Entry $${entryPrice.toFixed(2)}`,
+            position: "insideTopRight",
+            fill: "hsl(38,95%,56%)",
+            fontSize: 9,
+            dy: -4,
+          }}
+        />
+        <Area
+          type="monotone"
+          dataKey="close"
+          stroke={areaColor}
+          strokeWidth={1.4}
+          fill="url(#evnGrad)"
+          dot={false}
+          isAnimationActive={false}
+        />
+      </AreaChart>
+    </ResponsiveContainer>
+  );
 }
 
 export function TabMarketCommand({ refreshInterval }: { refreshInterval: number }) {
@@ -91,6 +211,7 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-16 w-full" />)}
               </div>
+              <Skeleton className="h-[110px] w-full" />
             </div>
           ) : data ? (
             <div>
@@ -178,6 +299,20 @@ export function TabMarketCommand({ refreshInterval }: { refreshInterval: number 
                   <Progress value={thesisScore ?? 0} className="h-1.5 mt-2 bg-muted" />
                 </div>
               </div>
+
+              {/* EVN intraday chart — only shown when EVN is selected */}
+              {isEVN && (
+                <div className="mt-4 border border-border/40 rounded-md bg-background/30 px-2 pt-3 pb-1">
+                  <div className="text-[9px] uppercase tracking-widest text-muted-foreground mb-1 px-1">
+                    EVN.AX Intraday · 1m · AEST
+                  </div>
+                  <EvnIntradayChart
+                    data={data.intradayChart ?? []}
+                    entryPrice={EVN_ENTRY}
+                    currentPrice={currentPrice ?? null}
+                  />
+                </div>
+              )}
 
               {/* Signal components row */}
               {score?.components && !scoreLoading && (

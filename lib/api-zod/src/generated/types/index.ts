@@ -10,6 +10,7 @@ export * from './evnTradeBlock';
 export * from './getTickerScoreParams';
 export * from './healthStatus';
 export * from './indicesSnapshot';
+export * from './intradayPoint';
 export * from './marketHealthRow';
 export * from './marketHealthSection';
 export * from './marketSnapshot';

@@ -109,6 +109,42 @@ async function fetchOne(symbol: string): Promise<QuoteResult> {
   return { symbol, price, change, changePct, previousClose, volume: todayVolume, avgVolume, rvol };
 }
 
+/** One 1-minute bar of price data for a symbol. */
+export interface IntradayPoint {
+  /** Unix epoch seconds */
+  time: number;
+  /** Close price for this 1-minute bar */
+  close: number;
+}
+
+/**
+ * Fetch 1-minute intraday candles for a single symbol.
+ * Returns an array of { time, close } points for today's session.
+ * Returns [] on any error so callers get an empty chart rather than a failure.
+ */
+export async function fetchIntradayCandles(symbol: string): Promise<IntradayPoint[]> {
+  const encoded = encodeURIComponent(symbol);
+  const url = `${YF_BASE}/v8/finance/chart/${encoded}?interval=1m&range=1d`;
+  try {
+    const r = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return [];
+    const json: any = await r.json();
+    const result = json?.chart?.result?.[0];
+    const timestamps: number[] = result?.timestamp ?? [];
+    const closes: (number | null)[] = result?.indicators?.quote?.[0]?.close ?? [];
+    const points: IntradayPoint[] = [];
+    for (let i = 0; i < timestamps.length; i++) {
+      const c = closes[i];
+      if (typeof c === "number" && isFinite(c)) {
+        points.push({ time: timestamps[i], close: Math.round(c * 1000) / 1000 });
+      }
+    }
+    return points;
+  } catch {
+    return [];
+  }
+}
+
 /**
  * Fetch quotes for multiple symbols in parallel.
  * Uses allSettled so one failing symbol doesn't block the rest.
