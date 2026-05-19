@@ -1,10 +1,10 @@
-import { useGetMarketData } from "@workspace/api-client-react";
+import { useGetMarketData, getGetMarketDataQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Progress } from "@/components/ui/progress";
 
 export function TabMarketCommand({ refreshInterval }: { refreshInterval: number }) {
-  const query = useGetMarketData({ query: { refetchInterval: refreshInterval || false } });
+  const query = useGetMarketData({ query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false } });
   const loading = query.isLoading || query.isFetching;
   const data = query.data;
 

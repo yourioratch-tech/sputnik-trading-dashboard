@@ -1,4 +1,4 @@
-import { useGetNews } from "@workspace/api-client-react";
+import { useGetNews, getGetNewsQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useRef, useEffect } from "react";
@@ -55,7 +55,7 @@ function NewsTape({ headlines }: { headlines: string[] }) {
 
 export function TabNewsRadar({ refreshInterval }: { refreshInterval: number }) {
   const query = useGetNews({
-    query: { refetchInterval: refreshInterval || false },
+    query: { queryKey: getGetNewsQueryKey(), refetchInterval: refreshInterval || false },
   });
   const loading = query.isLoading;
   const data = query.data;

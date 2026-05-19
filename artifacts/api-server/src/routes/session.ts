@@ -175,7 +175,8 @@ export async function buildSessionBrief() {
   const indices = INDICES.map(({ yfSym, label }) => {
     const q = quotes.get(yfSym);
     const signal = pctSignal(q?.changePct ?? null);
-    return { label, price: q?.price ?? null, changePct: q?.changePct ?? null, signal };
+    // symbol is required by the IndicesSnapshot OpenAPI schema
+    return { symbol: label, label, price: q?.price ?? null, changePct: q?.changePct ?? null, signal };
   });
 
   // Sector rankings with macro-alignment bonus

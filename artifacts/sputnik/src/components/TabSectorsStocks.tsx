@@ -1,4 +1,4 @@
-import { useGetSessionBrief } from "@workspace/api-client-react";
+import { useGetSessionBrief, getGetSessionBriefQueryKey } from "@workspace/api-client-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TradingViewWidget } from "./TradingViewWidget";
@@ -44,7 +44,7 @@ function PctBar({ pct }: { pct: number | null }) {
 
 export function TabSectorsStocks({ refreshInterval }: { refreshInterval: number }) {
   const query = useGetSessionBrief({
-    query: { refetchInterval: refreshInterval || false },
+    query: { queryKey: getGetSessionBriefQueryKey(), refetchInterval: refreshInterval || false },
   });
   const loading = query.isLoading;
   const data = query.data;

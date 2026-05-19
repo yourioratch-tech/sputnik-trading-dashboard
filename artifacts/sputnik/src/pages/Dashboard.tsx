@@ -40,7 +40,7 @@ export default function Dashboard() {
   const queryClient = useQueryClient();
 
   // Pull fetchedAt from market data (as it's always the first to load)
-  const marketQuery = useGetMarketData({ query: { refetchInterval: refreshInterval || false } });
+  const marketQuery = useGetMarketData({ query: { queryKey: getGetMarketDataQueryKey(), refetchInterval: refreshInterval || false } });
   const fetchedAt = marketQuery.data?.fetchedAt;
 
   const handleRefresh = async () => {
