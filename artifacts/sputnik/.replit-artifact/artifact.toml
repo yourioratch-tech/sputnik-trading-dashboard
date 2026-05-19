@@ -1,0 +1,31 @@
+kind = "data-app"
+previewPath = "/"
+title = "СПУТНИК Trading Dashboard"
+version = "1.0.0"
+id = "artifacts/sputnik"
+router = "path"
+
+[[integratedSkills]]
+name = "data-visualization"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 24899
+
+[services.development]
+run = "pnpm --filter @workspace/sputnik run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/sputnik", "run", "build" ]
+publicDir = "artifacts/sputnik/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "24899"
+BASE_PATH = "/"

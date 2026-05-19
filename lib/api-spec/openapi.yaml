@@ -10,6 +10,12 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: market
+    description: Market data operations
+  - name: news
+    description: News radar operations
+  - name: session
+    description: Session briefing operations
 paths:
   /healthz:
     get:
@@ -24,6 +30,63 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /market-data:
+    get:
+      operationId: getMarketData
+      tags: [market]
+      summary: Get all market data
+      description: Returns current prices and signals for all tracked symbols, EVN trade block, and market health panels
+      responses:
+        "200":
+          description: Market data snapshot
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MarketSnapshot"
+
+  /news:
+    get:
+      operationId: getNews
+      tags: [news]
+      summary: Get news radar
+      description: Returns news items grouped by theme for the News Radar tab
+      responses:
+        "200":
+          description: News radar data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NewsRadar"
+
+  /session-brief:
+    get:
+      operationId: getSessionBrief
+      tags: [session]
+      summary: Get session briefing
+      description: Returns sector rankings, stock candidates, sector-of-the-day and stock-to-watch cards
+      responses:
+        "200":
+          description: Session briefing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionBrief"
+
+  /refresh:
+    post:
+      operationId: triggerRefresh
+      tags: [market]
+      summary: Trigger data refresh
+      description: Triggers re-fetch of all market data, news, and session brief. Returns updated market snapshot.
+      responses:
+        "200":
+          description: Refresh complete
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshResult"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +97,303 @@ components:
       required:
         - status
 
+    SignalLevel:
+      type: string
+      enum: [bullish, mixed, bearish, watch, neutral]
+
+    TradeState:
+      type: string
+      enum: [aligned, mixed, defensive, invalidated]
+
+    SymbolQuote:
+      type: object
+      properties:
+        symbol:
+          type: string
+        price:
+          type: ["number", "null"]
+        change:
+          type: ["number", "null"]
+        changePct:
+          type: ["number", "null"]
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        read:
+          type: string
+      required:
+        - symbol
+        - price
+        - change
+        - changePct
+        - signal
+        - read
+
+    EvnTradeBlock:
+      type: object
+      properties:
+        symbol:
+          type: string
+        price:
+          type: ["number", "null"]
+        entryPrice:
+          type: number
+        positionSize:
+          type: integer
+        estimatedPnl:
+          type: ["number", "null"]
+        thesisHealthScore:
+          type: integer
+        tradeState:
+          $ref: "#/components/schemas/TradeState"
+        stateRationale:
+          type: string
+      required:
+        - symbol
+        - price
+        - entryPrice
+        - positionSize
+        - estimatedPnl
+        - thesisHealthScore
+        - tradeState
+        - stateRationale
+
+    MarketHealthRow:
+      type: object
+      properties:
+        area:
+          type: string
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        read:
+          type: string
+      required:
+        - area
+        - signal
+        - read
+
+    MarketHealthSection:
+      type: object
+      properties:
+        title:
+          type: string
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketHealthRow"
+      required:
+        - title
+        - rows
+
+    MarketSnapshot:
+      type: object
+      properties:
+        fetchedAt:
+          type: string
+        evn:
+          $ref: "#/components/schemas/EvnTradeBlock"
+        marketHealth:
+          type: array
+          items:
+            $ref: "#/components/schemas/MarketHealthSection"
+        quotes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SymbolQuote"
+      required:
+        - fetchedAt
+        - evn
+        - marketHealth
+        - quotes
+
+    NewsItem:
+      type: object
+      properties:
+        area:
+          type: string
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        headlineRead:
+          type: string
+        goldEvnMeaning:
+          type: string
+        headlines:
+          type: array
+          items:
+            type: string
+        publishedAt:
+          type: ["string", "null"]
+      required:
+        - area
+        - signal
+        - headlineRead
+        - goldEvnMeaning
+        - headlines
+
+    NewsRadar:
+      type: object
+      properties:
+        fetchedAt:
+          type: string
+        newsTape:
+          type: array
+          items:
+            type: string
+        sections:
+          type: array
+          items:
+            $ref: "#/components/schemas/NewsItem"
+        bottomLine:
+          type: string
+      required:
+        - fetchedAt
+        - newsTape
+        - sections
+        - bottomLine
+
+    SectorRank:
+      type: object
+      properties:
+        sector:
+          type: string
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        changePct:
+          type: ["number", "null"]
+        rationale:
+          type: string
+        rank:
+          type: integer
+      required:
+        - sector
+        - signal
+        - changePct
+        - rationale
+        - rank
+
+    StockCandidate:
+      type: object
+      properties:
+        symbol:
+          type: string
+        name:
+          type: string
+        sector:
+          type: string
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+        price:
+          type: ["number", "null"]
+        changePct:
+          type: ["number", "null"]
+        rvol:
+          type: ["number", "null"]
+        read:
+          type: string
+        liquidityTier:
+          type: string
+      required:
+        - symbol
+        - name
+        - sector
+        - signal
+        - price
+        - changePct
+        - rvol
+        - read
+        - liquidityTier
+
+    IndicesSnapshot:
+      type: object
+      properties:
+        symbol:
+          type: string
+        label:
+          type: string
+        price:
+          type: ["number", "null"]
+        changePct:
+          type: ["number", "null"]
+        signal:
+          $ref: "#/components/schemas/SignalLevel"
+      required:
+        - symbol
+        - label
+        - price
+        - changePct
+        - signal
+
+    SessionBrief:
+      type: object
+      properties:
+        fetchedAt:
+          type: string
+        sectorOfTheDay:
+          type: object
+          properties:
+            sector:
+              type: string
+            signal:
+              $ref: "#/components/schemas/SignalLevel"
+            rationale:
+              type: string
+          required:
+            - sector
+            - signal
+            - rationale
+        stockToWatch:
+          type: object
+          properties:
+            symbol:
+              type: string
+            name:
+              type: string
+            signal:
+              $ref: "#/components/schemas/SignalLevel"
+            rationale:
+              type: string
+          required:
+            - symbol
+            - name
+            - signal
+            - rationale
+        sectorRankings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SectorRank"
+        stockCandidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/StockCandidate"
+        indices:
+          type: array
+          items:
+            $ref: "#/components/schemas/IndicesSnapshot"
+        macroBlockActive:
+          type: boolean
+        macroBlockReasons:
+          type: array
+          items:
+            type: string
+      required:
+        - fetchedAt
+        - sectorOfTheDay
+        - stockToWatch
+        - sectorRankings
+        - stockCandidates
+        - indices
+        - macroBlockActive
+        - macroBlockReasons
+
+    RefreshResult:
+      type: object
+      properties:
+        success:
+          type: boolean
+        fetchedAt:
+          type: string
+        message:
+          type: string
+      required:
+        - success
+        - fetchedAt
+        - message
